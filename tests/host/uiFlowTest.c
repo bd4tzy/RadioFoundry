@@ -532,6 +532,9 @@ static const flow_t flows[] = {
 	{ "11 dual watch: talk on B from #", "quick 7 ctx 3 5 ok", "ctx 1", "dual=1 sel=B uipos=5", 2, false },
 	{ "11 dual watch: the A/B key", "quick 7 ctx 3 5 ok", "abkey", "dual=1 sel=B", 1, false },
 	{ "11 dual watch: PTT keeps it on", "quick 7 ctx 3 5 ok ctx 1", "pttdown wait:1000 pttup wait:1000", "dual=1 sel=B pos=5", 2, false },
+	// The selected pane shows where PTT goes while it transmits (channel 1 is a repeater: RX 146.940, TX 146.340)
+	{ "11 dual watch: the frequency where PTT goes while transmitting", "quick 7 ctx 3 1 ok ctx 1", "pttdown",
+	  "dual=1 sel=B tx=1 shows=146.340 hides=146.940", 2, false },
 	// The selected channel's level before the receiver has been there, which a typed level is counted from (#1310): B's
 	// own over A's default, and the default over A's own
 	{ "11 dual watch: B's own squelch, not visited", "down chsq:4,2 quick 7 ctx 3 4 ok ctx 1", "quick 2 7 back", "dual=1 sel=B sq=7", 4, false },

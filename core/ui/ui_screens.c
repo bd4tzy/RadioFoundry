@@ -2905,7 +2905,7 @@ static const font_t *dual_name_font(const ui_state_t *s, int i, const font_t *nf
 // gap, then the unit, never a digit: the end was cut there before ("CC1", #837)
 static char dual_r3[80];	// its three forms: static, the ui task's stack is tight
 
-static void dual_row3(const ui_dual_pane_t *p, char *buf, size_t len)
+static void dual_row3(const ui_dual_pane_t *p, uint32_t hz, char *buf, size_t len)
 {
 	sbuf_t b;
 	sb_init(&b, buf, len);
@@ -2918,7 +2918,7 @@ static void dual_row3(const ui_dual_pane_t *p, char *buf, size_t len)
 	for (unsigned k = 0; k < sizeof sep / sizeof sep[0]; k++) {
 		if (k)
 			sb_str(&b, TEXT_ALT_NEXT);
-		sb_freq(&b, p->rx_hz);
+		sb_freq(&b, hz);
 		sb_str(&b, sep[k]);
 		sb_str(&b, p->detail);
 	}
@@ -3008,7 +3008,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 			need += gfx_text_width(dual_num_font(f), fit) + dual_num_font(f)->w / 2;
 		}
 		// Row 3 has room for it after the frequency and chips
-		dual_row3(p, dual_r3, sizeof dual_r3);
+		dual_row3(p, tx ? v->ch.tx_hz : p->rx_hz, dual_r3, sizeof dual_r3);
 		int room3 = w - x0 - gfx_text_width(ft->detail, dual_r3) - 2 * ft->detail->w;
 		pill3 = x0 + need > w - dual_pill_w(word) - sm->w / 2 - 1 && room3 >= dual_pill_w(word);
 	}
@@ -3074,7 +3074,7 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 	} else if (p->mode == RADIO_MODE_DMR) {
 		sb_str(&b, p->target[0] ? p->target : "DMR");
 		if (ft->detail == NULL && !p->vfo)
-			sb_freq(&rb, p->rx_hz);
+			sb_freq(&rb, tx ? v->ch.tx_hz : p->rx_hz);
 		else if (ft->detail == NULL)
 			dual_detail_alts(&rb, p);
 	} else if (p->vfo) {
@@ -3083,8 +3083,11 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 		if (ft->detail == NULL)
 			dual_detail_alts(&rb, p);
 	} else {
-		sb_freq(&b, p->rx_hz);
+		// A channel shows the frequency it listens on; while the selected pane transmits, where PTT goes
+		sb_freq(&b, tx ? v->ch.tx_hz : p->rx_hz);
 		sb_str(&b, " MHz");
+		if (tx)
+			c2 = ui_col.tx;
 		if (ft->detail == NULL)
 			dual_detail_alts(&rb, p);
 	}
@@ -3130,8 +3133,8 @@ static void dual_pane(const radio_view_t *v, const ui_state_t *s, int i, int y, 
 				 tx ? ui_col.tx : ui_col.fg);
 			r3 -= sm->w / 2 + 1;
 		}
-		dual_row3(p, dual_r3, sizeof dual_r3);
-		color_t c3 = ui_col.dim;
+		dual_row3(p, tx ? v->ch.tx_hz : p->rx_hz, dual_r3, sizeof dual_r3);
+		color_t c3 = tx ? ui_col.tx : ui_col.dim;
 #if CONFIG_YSF
 		// A YSF caller's distance that had no room in row 2 (fit: the caller as drawn there)
 		if (rx && p->range) {
@@ -3167,9 +3170,13 @@ static void dual_large(const radio_view_t *v, const ui_state_t *s)
 		const ui_dual_pane_t *p = &d->pane[i];
 		char buf[48], form[48], fit[48];
 		sbuf_t b;
+		bool tx = v->state == RS_TX && d->sel == i, rx = !tx && p->rx;
 		sb_init(&b, buf, sizeof buf);
 		sb_str(&b, i ? "B " : "A ");
-		if (p->vfo) {
+		if (p->vfo && tx && !(s->entry && d->sel == i)) {
+			// The VFO transmitting: where PTT goes (the view's channel is the selected pane's)
+			sb_freq(&b, v->ch.tx_hz);
+		} else if (p->vfo) {
 			char name[24];
 			dual_name(s, i, name, sizeof name);
 			sb_str(&b, name);
@@ -3184,7 +3191,6 @@ static void dual_large(const radio_view_t *v, const ui_state_t *s)
 					break;
 			}
 		}
-		bool tx = v->state == RS_TX && d->sel == i, rx = !tx && p->rx;
 		color_t c = s->entry && d->sel == i && p->vfo ? ui_col.warn :
 			    tx ? ui_col.tx : rx ? ui_col.rx : d->sel == i ? ui_col.fg : ui_col.dim;
 		// The arrow in the room a selection bar would take: f->w / 3 wide, half the letter high, a 2 px gap; the

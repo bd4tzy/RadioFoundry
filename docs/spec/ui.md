@@ -104,6 +104,8 @@ Text is shortened with a middle ellipsis only as a last resort (P5 allows it for
   frequency. Back removes a digit; OK or # tunes the selected pane.
 - Dual watch derives P25, NXDN and YSF pane modes from their channel kinds. DMR AES and Tier III retain the record's DMR
   mode. An AES pane keeps its talk target, timeslot and color code; a call without caller details says "DMR call".
+  The pane that transmits shows where PTT goes: its frequency row (row 2 on FM, row 3 on DMR) is the TX frequency,
+  and the RX frequency again once PTT is released.
 - The RX and TX screens put the number in the title ("TG 91") and the talkgroup's or contact's name on a line of its
   own; a talker alias takes two lines when it needs them. A private call's title says "Private" where a group call's
   says "TG": "Private 9991234" while transmitting (just "Private" where that doesn't fit), "Private to you" or

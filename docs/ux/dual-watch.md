@@ -64,8 +64,8 @@ Two panes of the same size, A over B: neither channel is second class. Each pane
 |---|---|
 | Tag | The letter in a box as tall as the pane; under the letter, an arrow (▶) on the selected pane only |
 | 1 | Channel number and name (the VFO: its frequency); at the right, the PTT pill (selected pane) or TX |
-| 2 | What PTT talks to (DMR: "TG 3100 USA"), or the frequency (FM); the VFO: "VFO" and its mode ("VFO FM", "VFO P25"). While a call comes in, the caller (without one: "FM signal", "AM signal", "P25 call", "NXDN call", "YSF call"), and the RX pill at the right |
-| 3 | Frequency, timeslot and color code, or tone and width; P25: the NAC; NXDN: the RAN and rate; YSF: the DG-ID heard; in AM "Air Band AM" (where there is room) |
+| 2 | What PTT talks to (DMR: "TG 3100 USA"), or the frequency (FM; the TX frequency while the selected pane transmits); the VFO: "VFO" and its mode ("VFO FM", "VFO P25"). While a call comes in, the caller (without one: "FM signal", "AM signal", "P25 call", "NXDN call", "YSF call"), and the RX pill at the right |
+| 3 | Frequency (the TX frequency while the selected pane transmits), timeslot and color code, or tone and width; P25: the NAC; NXDN: the RAN and rate; YSF: the DG-ID heard; in AM "Air Band AM" (where there is room) |
 | 4 | The zone (where there is room: B may be in another zone than A). Where row 3 has room, the zone sits at its right instead |
 
 On a display with no row 3, the NAC, RAN or DG-ID moves to the right of row 2 and gives up words first, never the
@@ -79,7 +79,8 @@ digit; OK or # tunes it.
 
 **Which channel PTT uses** (asked for: "easy to tell which one transmits"): the selected pane's tag is filled and has
 the arrow, and its row 1 always has the **PTT** pill. The other pane has neither. While transmitting, the tag and pill
-turn red and say **TX**, and the line under the panes says "TALKING on A" with the time.
+turn red and say **TX**, the pane's frequency (row 2 on FM, row 3 on DMR) is the TX frequency, and the line under the
+panes says "TALKING on A" with the time.
 
 **Where a call is coming in**: that pane's tag and text turn green, row 2 names the caller with an **RX** pill at its
 right, and the line under the panes says "Receiving on B" with the meter. On the selected pane the pane shows both
