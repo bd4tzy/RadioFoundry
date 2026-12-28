@@ -2273,7 +2273,7 @@ void ui_apply_setting(uint8_t id, int32_t v)
 		break;
 	case UI_SET_LANGUAGE:
 		if (!lang_set(lang_find(v)))
-			lang_set(LANG_ENGLISH);	// a language this image was built without
+			lang_set(LANG_DEFAULT);	// a language this image was built without: the one it starts in
 #if CONFIG_LANG_ZH
 		ui_layout_init();		// a line of Chinese needs the 16 px font (ui_screens.c)
 #endif
