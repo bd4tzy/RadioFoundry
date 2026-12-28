@@ -32,7 +32,7 @@ void sb_chr(sbuf_t *b, char c)
 
 void sb_str(sbuf_t *b, const char *s)
 {
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 	// A CJK catalog's text is UTF-8 (tools/i18n.py): when the buffer has no room for a whole character, drop it whole
 	// rather than leave half of it for the text layer to draw as a box
 	while (*s) {
@@ -298,7 +298,7 @@ size_t ui_text_cells(const char *s)
 	size_t cells = 0;
 	for (const char *p = s; *p; ) {
 		int seq;
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 		uint32_t cp = gfx_utf8_next(p, &seq);
 		cells += (cp > 0xFF) ? 2 : seq;
 #else
@@ -318,7 +318,7 @@ void sb_cut_text(sbuf_t *b, const char *s, size_t max_cells)
 	for (const char *p = s; *p; ) {
 		int seq;
 		size_t cw;
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 		uint32_t cp = gfx_utf8_next(p, &seq);
 		cw = (cp > 0xFF) ? 2 : seq;
 #else

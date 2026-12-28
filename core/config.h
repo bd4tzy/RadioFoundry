@@ -218,6 +218,11 @@
 #ifndef CONFIG_LANG_ZH
 #define CONFIG_LANG_ZH			0
 #endif
+// The same face and UTF-8 text without the Chinese catalog in the menus: Chinese channel names on an English UI
+#ifndef CONFIG_CJK_FACE
+#define CONFIG_CJK_FACE			0
+#endif
+#define CONFIG_CJK_TEXT			(CONFIG_LANG_ZH || CONFIG_CJK_FACE)
 #define CONFIG_LANG_ANY			(CONFIG_LANG_ES || CONFIG_LANG_IT || CONFIG_LANG_FR || CONFIG_LANG_PT || CONFIG_LANG_ZH)
 // The language the radio starts in until the user picks one (CONFIG_LANG_DEFAULT_<CODE>, needs its CONFIG_LANG_<CODE>):
 // all 0 = English

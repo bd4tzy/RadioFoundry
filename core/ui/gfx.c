@@ -556,7 +556,7 @@ static size_t alt_expand(const char *s, int level, char *out, size_t cap, bool *
 	return n;
 }
 
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 #define ALT_TEXT_MAX	160	// a CJK alternative takes 3 bytes a character, so the 96 a Latin-1 catalog needs are not enough
 #else
 #define ALT_TEXT_MAX	96
@@ -567,7 +567,7 @@ size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more)
 	return alt_expand(s, level, out, cap, more);
 }
 
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 // A CJK catalog's text is UTF-8 (tools/i18n.py), so the text layer steps a character at a time. Only a three-byte
 // sequence is UTF-8: a Chinese catalog has nothing below U+0800, so every other byte is one character the Latin font
 // draws (ASCII, one of font.h's glyphs, or a Latin-1 letter: a channel name, a received message and the Spanish and
@@ -609,7 +609,7 @@ static int text(const font_t *f, int x, int y, const char *s, color_t fg, bool o
 	const char *s0 = s;
 	int x0 = x;
 #endif
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 	while (*s) {
 		int seq;
 		uint32_t cp = gfx_utf8_next(s, &seq);
@@ -735,7 +735,7 @@ int gfx_text_bg(const font_t *f, int x, int y, const char *s, color_t fg, color_
 
 int gfx_text_width(const font_t *f, const char *s)
 {
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 	char first[ALT_TEXT_MAX];
 	if (strchr(s, TEXT_ALT_OPEN[0])) {
 		bool more;
@@ -776,7 +776,7 @@ static void fit_latin(const font_t *f, const char *s, int max_w, char *out, size
 	out[fit] = 0;
 }
 
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 // True when the text holds a character only the CJK face can draw
 static bool has_wide(const char *s)
 {
@@ -884,7 +884,7 @@ void gfx_text_fit(const font_t *f, const char *src, int max_w, char *out, size_t
 			alt_expand(src, level, alt, sizeof alt, &next);
 			more = next;
 			// It has to fit the space and the buffer: out_len - 1 bytes, whatever their width
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 			if (text_w(f, alt) <= max_w && strlen(alt) <= out_len - 1)
 #else
 			if ((int)strlen(alt) * f->w <= max_w && strlen(alt) <= out_len - 1)
@@ -893,7 +893,7 @@ void gfx_text_fit(const font_t *f, const char *src, int max_w, char *out, size_t
 		}
 		s = alt;
 	}
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 	// A line with Chinese is cut at the end; a line of Latin keeps the middle cut every other language has
 	if (has_wide(s))
 		fit_cjk(f, s, max_w, out, out_len);

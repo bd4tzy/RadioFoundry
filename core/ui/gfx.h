@@ -98,7 +98,7 @@ int gfx_text_width(const font_t *f, const char *s);
 size_t gfx_text_alt(const char *s, int level, char *out, size_t cap, bool *more);
 // Copy s into out, shortened from the middle with an ellipsis so it is at most max_w pixels wide
 void gfx_text_fit(const font_t *f, const char *s, int max_w, char *out, size_t out_len);
-#if CONFIG_LANG_ZH
+#if CONFIG_CJK_TEXT
 // A CJK catalog's text is UTF-8 (tools/i18n.py): the code point at s and its length in bytes. Only a three-byte
 // sequence is UTF-8; any other byte is a character of its own (ASCII, one of font.h's glyphs, or a Latin-1 letter a
 // name, a message or another catalog carries), so Latin text keeps working in a build with the CJK face. gfx.c decodes

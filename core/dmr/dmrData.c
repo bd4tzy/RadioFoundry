@@ -1161,7 +1161,7 @@ uint16_t dmrDataTextUnit(const char *text, size_t *len)
 	static const uint16_t glyphs[] = { 0x2026, 0x00B7, 0x2192, 0x00B0, '?', '?', '?', 0x2191, 0x2193 };
 	const uint8_t *b = (const uint8_t *)text;
 	*len = 1;
-	if (CONFIG_LANG_ZH && (b[0] & 0xF0) == 0xE0 && (b[1] & 0xC0) == 0x80 && (b[2] & 0xC0) == 0x80)
+	if (CONFIG_CJK_TEXT && (b[0] & 0xF0) == 0xE0 && (b[1] & 0xC0) == 0x80 && (b[2] & 0xC0) == 0x80)
 	{
 		uint16_t cp = (uint16_t)(((b[0] & 0x0Fu) << 12) | ((b[1] & 0x3Fu) << 6) | (b[2] & 0x3Fu));
 		if (cp >= 0x800)

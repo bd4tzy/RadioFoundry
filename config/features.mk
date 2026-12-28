@@ -186,6 +186,10 @@ CONFIG_LANG_PT ?= n
 # Off by default: about 27 KB of glyphs and 17 KB of text. Each radio with another display font needs its glyphs checked
 # against that font's height (docs/dev/translating.md)
 CONFIG_LANG_ZH ?= n
+# The same face and UTF-8 text without the Chinese catalog in the menus: Chinese channel names on an English UI
+# (core/ui/gfx.c, core/ui/cjk_font_data.c). An internal switch a board turns on where the app region has room for the
+# face but not the catalog's strings
+CONFIG_CJK_FACE ?= n
 # the language the radio starts in, until the user picks one in Settings > Display > Language: one switch per language,
 # at most one on (with more, the first listed wins), off = English. Needs that language's switch. No flash cost
 CONFIG_LANG_DEFAULT_ES ?= n
@@ -652,4 +656,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
 # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
 CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS YSF,$(call feature_on,$(f)))),y,n)
 
-FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
+FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK CJK_FACE,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
