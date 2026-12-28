@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 #
-# A GD-88 image with the expanded Chinese glyph table (core/ui/cjk_font_data.c: GB2312 level 1 plus extra characters).
+# A GD-88 image with the Chinese menus (core/ui/lang/zh.po) and the expanded Chinese glyph table
+# (core/ui/cjk_font_data.c: GB2312 level 1 plus extra characters), starting in Chinese. Spanish, on by default, is
+# left out: the app region has room for the Chinese catalog only without it.
 # Run it from the Actions tab: "GD-88 Chinese build" -> Run workflow, then download the
 # "rfoundry-gd88-zh" artifact. Builds in the pinned C-SKY CI image, so the runner needs no compiler.
 name: GD-88 Chinese build
@@ -32,9 +34,9 @@ jobs:
           RUN: ${{ steps.tc.outputs.run }}
         run: |
           set -eu
-          $RUN make BOARD=gd88 -j"$(nproc)"
+          $RUN make BOARD=gd88 CONFIG_LANG_ZH=y CONFIG_LANG_ES=n CONFIG_LANG_DEFAULT_ZH=y -j"$(nproc)"
           $RUN make BOARD=gd88b -j"$(nproc)"
-          $RUN make BOARD=gd88 size
+          $RUN make BOARD=gd88 CONFIG_LANG_ZH=y CONFIG_LANG_ES=n CONFIG_LANG_DEFAULT_ZH=y size
           # The GD-88 starts through RadioFoundry's BL2 at 0x0300C000: the image to write is the install image
           # (rfoundry_gd88_install.bin). Its application is linked for 0x0300D000, the app region to the codec slot
           # (boards/gd88/memory.ld): report how much of it the font took
