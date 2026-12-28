@@ -6,6 +6,10 @@
 # (platform/hrc7000/config.mk)
 CONFIG_NAND_STORAGE ?= y
 CONFIG_DMR ?= y
+# Chinese on the radio, with an expanded glyph table (core/ui/cjk_font_data.c: GB2312 level 1 plus extra characters,
+# 3776 glyphs). Local build: the default image has no CJK face, so a Chinese channel name draws boxes
+CONFIG_LANG_ZH ?= y
+CONFIG_LANG_DEFAULT_ZH ?= y
 # Not written yet (the list below)
 # The split-duplex roles need a continuous base-station outbound that the per-burst TX path (B keys the PA per
 # burst) doesn't have

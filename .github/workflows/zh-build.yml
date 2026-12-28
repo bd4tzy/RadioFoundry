@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 The RadioFoundry Authors
+#
+# A GD-88 image with the expanded Chinese glyph table (core/ui/cjk_font_data.c: GB2312 level 1 plus extra characters).
+# Run it from the Actions tab: "GD-88 Chinese build" -> Run workflow, then download the
+# "rfoundry-gd88-zh" artifact. Builds in the pinned C-SKY CI image, so the runner needs no compiler.
+name: GD-88 Chinese build
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          submodules: false   # tools/checkout-submodules.sh
+      - name: third_party submodules
+        run: tools/checkout-submodules.sh
+      - name: Toolchain (platform.toml [toolchain])
+        id: tc
+        uses: ./.github/actions/toolchain
+        with:
+          toolchain: csky
+      - name: Build gd88 (Chinese) and gd88b
+        env:
+          RUN: ${{ steps.tc.outputs.run }}
+        run: |
+          set -eu
+          $RUN make BOARD=gd88 -j"$(nproc)"
+          $RUN make BOARD=gd88b -j"$(nproc)"
+          $RUN make BOARD=gd88 size
+          # The GD-88 starts through RadioFoundry's BL2 at 0x0300C000: the image to write is the install image
+          # (rfoundry_gd88_install.bin). Its application is linked for 0x0300D000, the app region to the codec slot
+          # (boards/gd88/memory.ld): report how much of it the font took
+          python3 - <<'EOF'
+          import os
+          lo, hi = 0x0300D000, 0x030E8000
+          n = os.path.getsize("build/gd88/rfoundry_gd88.bin")
+          print("app image %d B of the %d B app region (%.1f%%), %d B free" % (n, hi - lo, 100.0 * n / (hi - lo), hi - lo - n))
+          print("install image %d B" % os.path.getsize("build/gd88/rfoundry_gd88_install.bin"))
+          EOF
+          ls -l build/gd88/rfoundry_gd88.bin build/gd88/rfoundry_gd88_install.bin \
+                build/gd88b/rfoundry_gd88b_install.bin
+      - name: Collect the images to write
+        run: |
+          set -eu
+          mkdir -p out
+          cp build/gd88/rfoundry_gd88_install.bin out/
+          cp build/gd88/rfoundry_gd88.bin out/
+          cp build/gd88b/rfoundry_gd88b_install.bin out/
+          sha256sum out/*.bin > out/SHA256SUMS.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        if: always()
+        with:
+          name: rfoundry-gd88-zh
+          path: out/
+          if-no-files-found: ignore
