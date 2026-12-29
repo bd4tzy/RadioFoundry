@@ -8,6 +8,7 @@
 #include "config.h"
 #if CONFIG_DUAL_WATCH
 #include <string.h>
+#include "board.h"
 #include "ui_nav.h"
 #include "ui_svc.h"
 #include "fmt.h"
@@ -1448,7 +1449,8 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 			strcpy(d->caller, d->pane[heard].caller);
 		dirty = true;
 	}
-	// Home's signal history: a sample every 400 ms, the oldest shifted out; a shift that changes it redraws
+	// Home's history bars: the signal's, a sample every 400 ms; the selected pane of a digital channel follows the
+	// speaker's own level instead, 12 samples a second (FM receive audio is analog, not in the PCM stream)
 	if (now - d->hist_ms >= 400u) {
 		d->hist_ms = now;
 		for (uint8_t i = 0; i < 2; i++) {
@@ -1459,7 +1461,20 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 				dirty = true;
 		}
 	}
+	if (d->sel < 2 && d->pane[d->sel].mode != RADIO_MODE_FM && board.audio != NULL &&
+	    board.audio->speaker_level != NULL && now - d->audio_ms >= 90u) {
+		d->audio_ms = now;
+		uint8_t lv = board.audio->speaker_level(), old = d->audio_hist[d->sel][0];
+		memmove(d->audio_hist[d->sel], d->audio_hist[d->sel] + 1, sizeof d->audio_hist[d->sel] - 1);
+		d->audio_hist[d->sel][11] = lv;
+		if (old != lv)
+			dirty = true;
+	}
 	talk_back_poll(d, v, now);
+	if (d->sel != sel0) {
+		memset(d->audio_hist, 0, sizeof d->audio_hist);	// the other pane's meter starts over
+		d->audio_ms = now;
+	}
 	return dirty || d->sel != sel0 || d->back_to != back0;
 }
 

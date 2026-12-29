@@ -3446,7 +3446,16 @@ static void c_hero(const radio_view_t *v, const ui_state_t *s, int i, int x, int
 	d.rx_hz = p->rx_hz;
 	d.tx_hz = v->ch.tx_hz;
 	d.rssi_dbm = p->rssi_dbm;
+#if CONFIG_UI_COLOR
+	if (i == s->dual.sel && p->mode != RADIO_MODE_FM && board.audio != NULL && board.audio->speaker_level != NULL) {
+		d.audio = true;
+		d.hist = s->dual.audio_hist[i];
+	} else {
+		d.hist = s->dual.rssi_hist[i];
+	}
+#else
 	d.hist = s->dual.rssi_hist[i];
+#endif
 	c_hero_draw(s, &d, x, y, w, h);
 }
 

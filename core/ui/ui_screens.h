@@ -95,6 +95,8 @@ typedef struct {
 	uint32_t back_ms;	// ... when it goes back (moved on by a call or a transmission there)
 	uint8_t rssi_hist[2][12];	// each pane's signal, 0..100, oldest first: Home's history bars
 	uint32_t hist_ms;	// when the last sample was taken
+	uint8_t audio_hist[2][12];	// the selected pane's digital voice, 0..100, oldest first
+	uint32_t audio_ms;	// when the last sample was taken
 } ui_dual_t;
 #endif
 
