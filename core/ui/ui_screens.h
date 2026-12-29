@@ -155,6 +155,8 @@ typedef struct {
 #if CONFIG_UI_COLOR
 	uint8_t home_hist[12];	// the single-channel Home's signal, 0..100, oldest first (concept C's history bars)
 	uint32_t home_hist_ms;	// when the last sample was taken
+	uint8_t home_audio_hist[12];	// digital voice: the speaker's level, 0..100, oldest first
+	uint32_t home_audio_ms;	// when the last sample was taken
 #endif
 	ui_banner_t banner;
 #if CONFIG_DUAL_WATCH

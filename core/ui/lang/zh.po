@@ -6105,6 +6105,11 @@ msgid "Transmitting"
 msgstr "发射"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_METER_AUDIO"
+msgid "Audio"
+msgstr "音频"
+
+#: core/ui/ui_screens.c
 msgctxt "QUICK_TITLE"
 msgid "Quick"
 msgstr "快捷"

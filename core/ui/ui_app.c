@@ -2626,14 +2626,27 @@ static void use_tick(const radio_view_t *v)
 }
 
 #if CONFIG_UI_COLOR
-// Home's signal history (concept C): a sample every 400 ms, the oldest shifted out, while the one receiver is not on
-// dual watch (the panes keep their own histories)
+// Home's history bars (concept C): digital voice follows the speaker's own level, 12 samples a second; FM receive
+// audio is analog and isn't in the PCM stream, so there the bars stay the signal's, a sample every 400 ms. The oldest
+// shifts out; the panes of dual watch keep their own histories
 static void home_hist_tick(const radio_view_t *v)
 {
 #if CONFIG_DUAL_WATCH
 	if (ui_st.dual.on)
 		return;
 #endif
+	if (v->ch.mode != RADIO_MODE_FM && board.audio != NULL && board.audio->speaker_level != NULL) {
+		if (now - ui_st.home_audio_ms < 90u)
+			return;
+		ui_st.home_audio_ms = now;
+		uint8_t lv = board.audio->speaker_level();
+		uint8_t old = ui_st.home_audio_hist[0];
+		memmove(ui_st.home_audio_hist, ui_st.home_audio_hist + 1, sizeof ui_st.home_audio_hist - 1);
+		ui_st.home_audio_hist[11] = lv;
+		if (old != lv)
+			dirty = true;
+		return;
+	}
 	if (now - ui_st.home_hist_ms < 400u)
 		return;
 	ui_st.home_hist_ms = now;

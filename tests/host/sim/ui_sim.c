@@ -14,6 +14,7 @@
 //   aprstx / aprsend    an APRS RF beacon keys the transmitter / returns to the selected channel
 //   dtmf:<digits>       during TX: the radio core has sent these DTMF digits (the TX screen's DTMF line)
 //   wait:<ms>           time passes
+//   audio:<level>       the speaker's level (0..100) for Home's voice meter, one sample, then 120 ms pass
 //   reboot              power off and on: the screens start over, the settings stay
 //   receivers:2         a receiver per dual watch channel; rxa:/rxb:<src>,<dst>,g|p a call on A's / B's own,
 //                       rxaend / rxbend its end
@@ -509,6 +510,11 @@ static const hal_vocoder_t vocoder = { .options = v_options };
 static bool r_rx_am(uint32_t hz, radio_bw_t bw) { (void)hz; (void)bw; return true; }
 static const hal_radio_t am_radio = { .rx_am = r_rx_am };
 
+// The speaker's level for the Home meter (hal_audio_t.speaker_level), from "audio:<level>"
+static uint8_t sim_speaker;
+static uint8_t a_level(void) { return sim_speaker; }
+static const hal_audio_t sim_audio = { .speaker_level = a_level };
+
 // The support info on About (docs/spec/support-info.md): an STM32F4, a small image to hash, a DMR and an RF chip
 static bool s_chip(hal_chip_t *c)
 {
@@ -535,7 +541,7 @@ static bool s_hw_line(uint8_t i, uint8_t *role, char *buf, uint8_t len)
 board_t board = {
 	.name = "Simulator", .bands = bands, .band_count = 3, .power_count = 9, .power_names = power_names,
 	.power_default = 4, .display = &disp, .power = &power, .afsk = &afsk, .vocoder = &vocoder,
-	.system = &sim_system, .hw_line = s_hw_line,
+	.audio = &sim_audio, .system = &sim_system, .hw_line = s_hw_line,
 };
 
 static uint32_t now_ms = 1000;
@@ -3112,6 +3118,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 {
 	emergency_on = false;
 	sim_foreign = sim_held = false;
+	sim_speaker = 0;
 	disp.width = g->w;
 	disp.height = g->h;
 	disp.bpp = g->bpp;
@@ -4405,6 +4412,12 @@ static bool run_token(char *t, char *err, size_t len)
 		usb_up = strcmp(arg, "up") == 0;
 		// No changed(): the radio's view doesn't change with the USB link, the UI's own poll must see it
 		advance(100);
+		return true;
+	}
+	if (strcmp(t, "audio") == 0 && arg != NULL) {	// the speaker's level for Home's meter, one sample
+		int lv = atoi(arg);
+		sim_speaker = (uint8_t)(lv < 0 ? 0 : lv > 100 ? 100 : lv);
+		advance(120);
 		return true;
 	}
 	if (strcmp(t, "hotspot") == 0 && arg != NULL) {

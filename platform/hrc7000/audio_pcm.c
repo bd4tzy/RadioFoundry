@@ -67,6 +67,10 @@ static volatile bool running;
 static volatile bool spk_routed;		// the last speaker_pcm() state
 static volatile bool fifo_held;	// another user (the board's AFSK) owns the FIFO: speaker PCM waits
 static volatile uint16_t spk_gain = 32768u;	// Q15, hrc_audio_pcm_spk_gain
+// The speaker's level for a screen's meter (hal_audio_t.speaker_level): the block's mean absolute sample on a 6 dB
+// a-step scale, with a fast attack and a slow release, so a voice's peaks stand for a moment as a meter's do
+static volatile uint8_t spk_level;
+static uint8_t spk_env;			// the release's state, audio task only
 // underruns: pushes that emptied the queue while loud audio played and the FIFO still had room (it ran dry next)
 static volatile uint32_t blocks, overruns, underruns;
 static volatile bool spk_primed;		// SPK_PRIME_BLOCKS were queued since the last spk_drop: the pushes go on
@@ -252,6 +256,33 @@ uint32_t hrc_audio_pcm_fm_underruns(void)
 }
 #endif
 
+// A block's mean absolute sample as a meter level 0..100: 30 counts (about -60 dBFS) is 10, each 6 dB step above it
+// another 10, so speech's soft and loud syllables stay apart
+static uint8_t spk_level_scale(uint32_t mean)
+{
+	uint32_t step = 30, lv = 0;
+	while (lv < 90 && mean >= step) {
+		mean -= step;
+		lv += 10;
+		step <<= 1;
+	}
+	uint32_t v = lv + mean * 10 / step;
+	return (uint8_t)(v > 100 ? 100 : v);
+}
+
+// The meter: a fast attack, a release of about eight blocks (160 ms), so a level read once a UI frame doesn't flicker
+static void spk_level_update(uint32_t mean)
+{
+	uint8_t lv = spk_level_scale(mean), env = spk_env;
+	if (lv >= env) {
+		env = lv;
+	} else {
+		env = (uint8_t)(env - ((env - lv + 7u) >> 3));
+	}
+	spk_env = env;
+	spk_level = env;
+}
+
 static void audio_task(void *arg)
 {
 	(void)arg;
@@ -286,17 +317,19 @@ static void audio_task(void *arg)
 		uint8_t gen = spk_gen;
 		cb(mic, q, block_ctx);
 		bool loud = false;
-		uint32_t g = spk_gain;
+		uint32_t g = spk_gain, sum = 0;
 		for (uint32_t i = 0; i < AUDIO_BLOCK_SAMPLES; i++) {
-			if (q[i] != 0) {
+			int16_t s = q[i];
+			if (s != 0) {
 				loud = true;	// before the gain: a quiet beep still counts as sound for the gate
 				if (g < 32768u) {
-					q[i] = (int16_t)(((int32_t)q[i] * (int32_t)g) >> 15);
+					s = (int16_t)(((int32_t)s * (int32_t)g) >> 15);
+					q[i] = s;
 				}
-			} else if (loud && g >= 32768u) {
-				break;
 			}
+			sum += (uint32_t)(s < 0 ? -(int32_t)s : s);
 		}
+		spk_level_update(sum / AUDIO_BLOCK_SAMPLES);
 		// A gate edge emptied the queue during cb(): this block is stale. Otherwise publish if space is ready now.
 		s = hrc_irq_save();
 		if (gen == spk_gen && next != spk_tail) {
@@ -325,6 +358,11 @@ void hrc_audio_pcm_on_sound(void (*sound)(bool on))
 void hrc_audio_pcm_spk_gain(uint16_t q15)
 {
 	spk_gain = q15;
+}
+
+uint8_t hrc_audio_pcm_spk_level(void)
+{
+	return spk_level;
 }
 
 void hrc_audio_pcm_hold(bool on)
@@ -512,6 +550,8 @@ void hrc_audio_pcm_stop(void)
 	uint32_t s = hrc_irq_save();	// the meter's interrupt decides on the same state
 	running = false;
 	fifo_settling = false;
+	spk_env = 0;
+	spk_level = 0;
 	hrc_timer_stop(TIMER_PCM);
 	block_cb = NULL;
 #if CONFIG_VOX
@@ -534,6 +574,10 @@ void hrc_audio_pcm_speaker(bool on)
 	uint32_t irq = hrc_irq_save();
 	if (on != spk_routed) {
 		spk_drop();
+	}
+	if (!on) {
+		spk_env = 0;	// its sound is gone: the meter falls at once, not a release later
+		spk_level = 0;
 	}
 	spk_routed = on;
 	hrc_irq_restore(irq);

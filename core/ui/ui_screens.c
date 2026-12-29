@@ -3326,6 +3326,7 @@ typedef struct {
 	int16_t rssi_dbm;
 	const uint8_t *hist;	// 12 levels, oldest first
 	bool tx, rx, entry;
+	bool audio;		// hist is the received voice's level, not the signal's
 } c_card_t;
 
 static void c_hero_draw(const ui_state_t *s, const c_card_t *d, int x, int y, int w, int h)
@@ -3409,8 +3410,10 @@ static void c_hero_draw(const ui_state_t *s, const c_card_t *d, int x, int y, in
 		sb_init(&b, buf, sizeof buf);
 		sb_i32(&b, dbm);
 		sb_str(&b, " dBm");
-		int lx = gfx_text(sm, x + 9, by + 18, TR(GPS_TITLE_SIGNAL, "Signal"), mc);
-		gfx_text(sm, lx + 8, by + 18, buf, ui_col.dim);
+		int lx = gfx_text(sm, x + 9, by + 18, d->audio ? TR(HOME_METER_AUDIO, "Audio") : TR(GPS_TITLE_SIGNAL, "Signal"), mc);
+		if (!d->audio) {
+			gfx_text(sm, lx + 8, by + 18, buf, ui_col.dim);
+		}
 		int hh = bh - 42;
 		c_history(x + 9, by + 40, bw, hh < 8 ? 8 : hh, d->hist != NULL ? d->hist : flat, 12, mc, ui_col.line);
 	}
@@ -3598,7 +3601,12 @@ static void c_home_card(const radio_view_t *v, const ui_state_t *s, c_card_t *d,
 	d->tx_hz = v->ch.tx_hz;
 	d->rssi_dbm = v->rssi_dbm;
 #if CONFIG_UI_COLOR
-	d->hist = s->home_hist;
+	if (v->ch.mode != RADIO_MODE_FM && board.audio != NULL && board.audio->speaker_level != NULL) {
+		d->audio = true;
+		d->hist = s->home_audio_hist;
+	} else {
+		d->hist = s->home_hist;
+	}
 #endif
 	sb_init(&b, detail, detlen);
 #if CONFIG_DMR

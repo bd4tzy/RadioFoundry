@@ -31,6 +31,8 @@ uint32_t hrc_audio_pcm_fm_underruns(void);
 // A gain on the speaker samples, Q15 (32768 = as they come), for a volume below the codec DAC's floor
 // (hrc7000_sample_gain_q15). From the next block on
 void hrc_audio_pcm_spk_gain(uint16_t q15);
+// The speaker's level now, 0..100 (hal_audio_t.speaker_level): the block just played, fast attack and slow release
+uint8_t hrc_audio_pcm_spk_level(void);
 
 // The board's AUDIO_CONTROL b7 (ring play: speaker PCM, APRS AFSK), held clear while the gate is closed. Interrupts on
 // or off
@@ -58,7 +60,8 @@ void hrc_audio_pcm_stop(void);
 void hrc_audio_pcm_speaker(bool on);
 #define HRC_AUDIO_PCM_OPS	.start = hrc_audio_pcm_start, .stop = hrc_audio_pcm_stop, \
 				.speaker_pcm = hrc_audio_pcm_speaker, .spk_pending = hrc_audio_pcm_spk_pending, \
-				.speaker_blocked = hrc_audio_pcm_speaker_blocked
+				.speaker_blocked = hrc_audio_pcm_speaker_blocked, \
+				.speaker_level = hrc_audio_pcm_spk_level
 extern const hal_audio_t hrc_audio_pcm;
 
 // Block, overrun and underrun counters for diagnostics (underruns: the speaker queue ran out with the FIFO taking
