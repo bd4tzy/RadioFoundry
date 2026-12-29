@@ -351,7 +351,7 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_ACCENT:
 		return SETTINGS_FIELD(accent) & SETTINGS_ACCENT_COLOR;
 	case UI_SET_STRIP:
-		return (SETTINGS_FIELD(accent) & SETTINGS_ACCENT_PLAIN) == 0;
+		return (SETTINGS_FIELD(accent) & SETTINGS_ACCENT_FILLED) != 0;
 	case UI_SET_UPDOWN_HOME:
 		return settings_updown_home_of(SETTINGS_FIELD(updown_home));
 	case UI_SET_LABEL_FIRST:
@@ -565,7 +565,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 			st->accent = (uint8_t)((st->accent & ~SETTINGS_ACCENT_COLOR) |
 					       clamp16(value, 0, SETTINGS_ACCENT_COLOR));
 		} else if (id == UI_SET_STRIP) {
-			st->accent = (uint8_t)(value ? st->accent & ~SETTINGS_ACCENT_PLAIN : st->accent | SETTINGS_ACCENT_PLAIN);
+			st->accent = (uint8_t)(value ? st->accent | SETTINGS_ACCENT_FILLED : st->accent & ~SETTINGS_ACCENT_FILLED);
 		} else if (id == UI_SET_UPDOWN_HOME) {
 			st->updown_home = (uint8_t)((st->updown_home & ~SETTINGS_SMALL_MASK) | clamp16(value, 0, 2));
 		} else if (id == UI_SET_LOW_BATTERY) {

@@ -365,10 +365,10 @@ static inline void settings_set_aprs_cp_ssid(settings_t *s, uint8_t ssid_plus_1)
 }
 
 // settings_t.accent: bits 0-2 the highlight color (0 the theme's own, 1 red, 2 orange, 3 yellow, 4 teal, 5 light blue,
-// 6 purple, 7 pink), bit 3 set: the status strip on the screen's background, not filled (0, the default: filled),
-// bits 4-5 the crash report's mode (below), bits 6-7 the vocoder's mic options (SETTINGS_AUDIO_* below)
+// 6 purple, 7 pink), bit 3 set: the status strip filled with the highlight color (0, the default: on the screen's
+// background), bits 4-5 the crash report's mode (below), bits 6-7 the vocoder's mic options (SETTINGS_AUDIO_* below)
 #define SETTINGS_ACCENT_COLOR	0x07u
-#define SETTINGS_ACCENT_PLAIN	0x08u
+#define SETTINGS_ACCENT_FILLED	0x08u
 
 // theme holds 0..3 and updown_home 0..2 in bits 0-1 (firmware from before night reads theme 3 as dark); their upper
 // bits hold the crash report's target (below), and updown_home bit 7 Home's talk line order (0, older records:

@@ -1789,7 +1789,7 @@ msgctxt "TRUNK_ROW_PHONE_CALL"
 msgid "Phone call "
 msgstr "电话 "
 
-#: core/ui/ui_find.c
+#: core/ui/ui_find.c core/ui/ui_screens.c
 msgctxt "FIND_CHIP_MENU"
 msgid "Menu"
 msgstr "菜单"
@@ -1814,7 +1814,7 @@ msgctxt "GPS_TITLE_SKY"
 msgid "Sky"
 msgstr "天空"
 
-#: core/ui/ui_gps.c
+#: core/ui/ui_gps.c core/ui/ui_screens.c
 msgctxt "GPS_TITLE_SIGNAL"
 msgid "Signal"
 msgstr "信号"
@@ -1944,6 +1944,11 @@ msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "区域"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "WORD_SCAN"
+msgid "Scan"
+msgstr "扫描"
+
 #: core/ui/ui_menus.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
@@ -1960,9 +1965,24 @@ msgid "Channels: not in this build"
 msgstr "信道：本版本无"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 打开  返回"
+msgctxt "HINT_1_8_OPEN_BACK"
+msgid "1-8 open  Back"
+msgstr "1-8 打开  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "HINT_1_9_OPEN_BACK"
+msgid "1-9 open  Back"
+msgstr "1-9 打开  返回"
+
+#: core/ui/ui_menus.c
+msgctxt "HUB_TITLE"
+msgid "Main menu"
+msgstr "主菜单"
+
+#: core/ui/ui_menus.c
+msgctxt "HUB_ITEMS"
+msgid " items"
+msgstr " 项"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -2713,11 +2733,6 @@ msgstr "主叫别名 TS2"
 msgctxt "CHAN_LABEL_TX_TIMEOUT"
 msgid "TX time-out"
 msgstr "发射超时"
-
-#: core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "WORD_SCAN"
-msgid "Scan"
-msgstr "扫描"
 
 #: core/ui/ui_menus.c
 msgctxt "LABEL_BATTERY_SAVER"
@@ -6080,6 +6095,16 @@ msgid "Busy"
 msgstr "忙"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_TX_WORD"
+msgid "Transmitting"
+msgstr "发射"
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_TITLE"
+msgid "Quick"
+msgstr "快捷"
+
+#: core/ui/ui_screens.c
 msgctxt "DUAL_STATE_SENDING_ON"
 msgid "SENDING on "
 msgstr "正在发送于 "
@@ -6323,11 +6348,6 @@ msgstr "{上下: +/- 偏移  输入: 发射频率|上下 +/- 偏移  0-9 发射�
 msgctxt "QUICK_HINT_OK_SETS"
 msgid "  OK sets"
 msgstr "  OK 设定"
-
-#: core/ui/ui_screens.c
-msgctxt "QUICK_TITLE"
-msgid "Quick"
-msgstr "快捷"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT"

@@ -444,7 +444,7 @@ typedef enum {
 	UI_SET_KEY_FIRST, UI_SET_KEY_LAST = UI_SET_KEY_FIRST + 2 * UI_KEY_ROLES - 1,
 	UI_SET_VIBRATE,		// vibrate for alerts (Settings > Sound, CONFIG_VIBRATE; settings_t.ui_flags)
 	UI_SET_ACCENT,		// the highlight color, UI_ACCENT_* (Settings > Display; settings_t.accent bits 0-2)
-	UI_SET_STRIP,		// the status strip filled with it (Settings > Display; settings_t.accent bit 3)
+	UI_SET_STRIP,		// the status strip filled with it (Settings > Display; settings_t.accent bit 3, off by default)
 	// The crash report (Settings > Advanced > Crash log, CONFIG_CRASH_REPORT; settings_crash_mode / settings_crash_contact):
 	// after a crash UI_CRASH_SEND_*, the target's codeplug contact number (1-based, 0 none)
 	UI_SET_CRASH_MODE, UI_SET_CRASH_CONTACT,

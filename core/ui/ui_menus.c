@@ -94,30 +94,46 @@ void item_num_set(ui_item_t *it, uint16_t n)
 	item_num(it, n);
 }
 
-// ======================= Hub =======================
+static uint32_t feats(void);
 
-enum { HUB_LAST_CALLER, HUB_CONTACTS, HUB_MESSAGES, HUB_RECENT, HUB_ZONES, HUB_CHANNELS, HUB_TOOLS, HUB_SETTINGS };
+// ======================= Hub =======================
+// The hub's page on a 320 x 240 color panel: eight entries as a 4 x 2 icon grid (the C design). A board without
+// CONTEXT keeps "Last caller" first (information-architecture.md 7.5), which makes nine: it gets the list instead
+
+enum { HUB_LAST_CALLER, HUB_CHANNELS, HUB_ZONES, HUB_CONTACTS, HUB_RECENT, HUB_MESSAGES, HUB_SCAN, HUB_TOOLS,
+       HUB_SETTINGS };
 
 static bool hub_has_last(void)
 {
 	return !ui_has_action(ACT_CONTEXT);	// few-key boards: "Last caller" stands in for CONTEXT (7.5)
 }
 
-static uint16_t hub_count(void) { return hub_has_last() ? 8 : 7; }
+static uint16_t hub_count(void) { return hub_has_last() ? 9 : 8; }
 
 static uint8_t hub_entry(uint16_t i)
 {
 	return (uint8_t)(hub_has_last() ? i : i + 1u);
 }
 
+static const tr_id_t hub_names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CHANNELS, "Channels"),
+	TRN(TITLE_ZONES, "Zones"), TRN(TITLE_CONTACTS, "Contacts"), TRN(TITLE_RECENT, "Recent"),
+	TRN(TITLE_MESSAGES, "Messages"), TRN(WORD_SCAN, "Scan"), TRN(TITLE_TOOLS, "Tools"),
+	TRN(TITLE_SETTINGS, "Settings") };
+
+static const char *hub_name(uint8_t e) { return e <= HUB_SETTINGS ? tr(hub_names[e]) : ""; }
+
+static bool hub_here(uint8_t e)
+{
+	return (!CONFIG_CHANNEL_LIST && e == HUB_CHANNELS) || (e == HUB_SCAN && !(feats() & UI_FEAT_SCAN));
+}
+
 static void hub_item(uint16_t i, ui_item_t *it)
 {
-	static const tr_id_t names[] = { TRN(HUB_ROW_LAST_CALLER, "Last caller"), TRN(TITLE_CONTACTS, "Contacts"),
-		TRN(TITLE_MESSAGES, "Messages"), TRN(TITLE_RECENT, "Recent"), TRN(TITLE_ZONES, "Zones"),
-		TRN(TITLE_CHANNELS, "Channels"), TRN(TITLE_TOOLS, "Tools"), TRN(TITLE_SETTINGS, "Settings") };
 	uint8_t e = hub_entry(i);
-	str_copy(it->label, sizeof it->label, tr(names[e]));
+	str_copy(it->label, sizeof it->label, hub_name(e));
 	item_num(it, e);
+	if (hub_here(e))
+		it->flags |= UI_ITEM_DIM;	// OK says why
 	sbuf_t b;
 	sb_init(&b, it->value, sizeof it->value);
 	if (e == HUB_MESSAGES && ui_st.unread) {
@@ -136,8 +152,8 @@ static void hub_item(uint16_t i, ui_item_t *it)
 
 static void hub_select(uint16_t i, bool hold)
 {
-	static const uint8_t scr[] = { SCR_RECENT, SCR_CONTACTS, SCR_MESSAGES, SCR_RECENT, SCR_ZONES, SCR_CHANNELS,
-				       SCR_TOOLS, SCR_SETTINGS };
+	static const uint8_t scr[] = { SCR_RECENT, SCR_CHANNELS, SCR_ZONES, SCR_CONTACTS, SCR_RECENT, SCR_MESSAGES,
+				       SCR_HUB, SCR_TOOLS, SCR_SETTINGS };
 	(void)hold;
 	uint8_t e = hub_entry(i);
 	if (e == HUB_LAST_CALLER) {
@@ -153,12 +169,176 @@ static void hub_select(uint16_t i, bool hold)
 		ui_toast(TR(WHY_CHANNELS_NOT_IN_BUILD, "Channels: not in this build"));
 		return;
 	}
+	if (e == HUB_SCAN) {
+		if (!(feats() & UI_FEAT_SCAN)) {
+			ui_toast(TR(WHY_SCAN_NOT_IN_BUILD, "Scan: not in this build"));
+			return;
+		}
+		ui_go_home();		// see it start (the toast says what scans)
+		ui_scan_toggle();
+		return;
+	}
 	ui_push(scr[e], 0);
 }
 
+static const char *hub_hint(void)
+{
+	return hub_count() == 8 ? TR(HINT_1_8_OPEN_BACK, "1-8 open  Back") :
+		TR(HINT_1_9_OPEN_BACK, "1-9 open  Back");
+}
+
+// A 4 x 2 page of icon tiles: the 320 x 240 color panel, eight entries
+static bool hub_grid(void)
+{
+	return gfx_bpp() != 1 && gfx_width() >= 300 && gfx_height() >= 220 && ui_layout.small->h >= 16 &&
+		hub_count() == 8;
+}
+
+// A hollow circle from horizontal spans (gfx has no arcs)
+static void hub_circle(int cx, int cy, int r, color_t c)
+{
+	for (int dy = -r; dy <= r; dy++) {
+		int dx = 0;
+		while ((dx + 1) * (dx + 1) + dy * dy <= r * r)
+			dx++;
+		gfx_pixel(cx - dx, cy + dy, c);
+		gfx_pixel(cx + dx, cy + dy, c);
+	}
+}
+
+// A 32 x 32 icon for a hub tile, one color
+static void hub_icon(uint8_t e, int x, int y, color_t c)
+{
+	switch (e) {
+	case HUB_CHANNELS:	// a handheld: body, antenna, PTT, speaker grille
+		gfx_rect(x + 9, y + 8, 16, 22, c);
+		gfx_vline(x + 20, y + 1, 8, c);
+		gfx_fill(x + 6, y + 14, 3, 6, c);
+		for (int i = 0; i < 3; i++)
+			gfx_hline(x + 12, y + 12 + i * 5, 10 - 2 * i, c);
+		break;
+	case HUB_ZONES:		// stacked zones, and the one in use
+		for (int i = 0; i < 3; i++)
+			gfx_rect(x + 4 + i * 4, y + 6 + i * 4, 18, 12, c);
+		gfx_fill(x + 16, y + 20, 10, 2, c);
+		break;
+	case HUB_CONTACTS:	// head and shoulders
+		hub_circle(x + 16, y + 9, 5, c);
+		for (int i = 0; i < 11; i++) {
+			int half = 2 + i * 8 / 10;
+			gfx_pixel(x + 16 - half, y + 17 + i, c);
+			gfx_pixel(x + 16 + half, y + 17 + i, c);
+		}
+		gfx_hline(x + 6, y + 28, 21, c);
+		break;
+	case HUB_RECENT:	// a clock
+		hub_circle(x + 16, y + 16, 11, c);
+		gfx_vline(x + 16, y + 9, 7, c);
+		gfx_hline(x + 16, y + 16, 7, c);
+		gfx_fill(x + 15, y + 15, 3, 3, c);
+		break;
+	case HUB_MESSAGES:	// an envelope
+		gfx_rect(x + 3, y + 8, 26, 18, c);
+		for (int i = 0; i <= 12; i++) {
+			int yy = y + 8 + i * 10 / 12;
+			gfx_fill(x + 3 + i, yy, 2, 1, c);
+			gfx_fill(x + 29 - i, yy, 2, 1, c);
+		}
+		break;
+	case HUB_SCAN:		// a magnifier
+		hub_circle(x + 12, y + 12, 8, c);
+		gfx_fill(x + 11, y + 11, 3, 3, c);
+		for (int i = 0; i < 8; i++)
+			gfx_fill(x + 18 + i, y + 18 + i, 3, 3, c);
+		break;
+	case HUB_TOOLS:		// an open-end wrench: handle, jaw, and the grip's end
+		for (int i = 0; i <= 12; i++)
+			gfx_fill(x + 7 + i, y + 26 - i, 3, 3, c);
+		for (int dy = -6; dy <= 6; dy++) {
+			int dx = 0;
+			while ((dx + 1) * (dx + 1) + dy * dy <= 36)
+				dx++;
+			if (!(dx > 2 && dy < -2)) {	// the opening, away from the handle
+				gfx_pixel(x + 22 - dx, y + 9 + dy, c);
+				gfx_pixel(x + 22 + dx, y + 9 + dy, c);
+			}
+		}
+		gfx_fill(x + 5, y + 24, 5, 5, c);
+		break;
+	case HUB_SETTINGS: {	// a gear
+		static const int8_t gx[8] = { 13, 9, 0, -9, -13, -9, 0, 9 };
+		static const int8_t gy[8] = { 0, 9, 13, 9, 0, -9, -13, -9 };
+		for (int i = 0; i < 8; i++)
+			gfx_fill(x + 16 + gx[i] - 2, y + 16 + gy[i] - 2, 5, 5, c);
+		hub_circle(x + 16, y + 16, 10, c);
+		hub_circle(x + 16, y + 16, 4, c);
+		gfx_fill(x + 15, y + 15, 3, 3, c);
+		break;
+	}
+	default:
+		break;
+	}
+}
+
+// One tile: the surface, the icon, the name and, for Scan, whether it runs
+static void hub_tile(uint8_t e, int x, int y, int tw, int th, bool focus)
+{
+	const font_t *f = ui_layout.small, *tn = ui_layout.tiny;
+	color_t edge = focus ? ui_col.focus : ui_col.line;
+	char fit[24];
+	gfx_fill(x, y, tw, th, focus ? ui_col.focus_soft : ui_col.panel);
+	gfx_rect(x, y, tw, th, edge);
+	gfx_fill(x, y, 3, th, edge);
+	hub_icon(e, x + (tw - 32) / 2, y + 8, focus ? ui_col.focus : ui_col.fg);
+	gfx_text_fit(f, hub_name(e), tw - 8, fit, sizeof fit);
+	gfx_text(f, x + (tw - gfx_text_width(f, fit)) / 2, y + 44, fit, focus ? ui_col.focus : ui_col.fg);
+	if (e == HUB_SCAN && ui_st.scanning) {
+		const char *on = TR(HUB_VALUE_SCANNING, "Scanning");
+		gfx_text_fit(tn, on, tw - 6, fit, sizeof fit);
+		gfx_text(tn, x + (tw - gfx_text_width(tn, fit)) / 2, y + 63, fit, ui_col.warn);
+	}
+}
+
+static void hub_draw(void)
+{
+	const radio_view_t *v = ui_view();
+	const ui_state_t *s = &ui_st;
+	const font_t *f = ui_layout.small;
+	int w = gfx_width();
+	gfx_clear(ui_col.bg);
+	if (!hub_grid()) {
+		ui_list_t l;
+		memset(&l, 0, sizeof l);
+		l.count = hub_count();
+		l.focus = ui_frame()->focus;
+		l.top = &ui_frame()->top;
+		l.item = hub_item;
+		l.hint = hub_hint();
+		ui_draw_list(v, s, &l);
+		return;
+	}
+	int top = ui_draw_top(v, s, NULL, NULL);
+	gfx_text(f, 8, top + 1, TR(HUB_TITLE, "Main menu"), ui_col.fg);
+	char cnt[16];
+	sbuf_t b;
+	sb_init(&b, cnt, sizeof cnt);
+	sb_u32(&b, hub_count(), 1);
+	sb_str(&b, TR(HUB_ITEMS, " items"));
+	gfx_text(f, w - 8 - gfx_text_width(f, cnt), top + 1, cnt, ui_col.dim);
+	gfx_hline(0, top + f->h + 1, w, ui_col.line);
+	const int tw = 70, th = 84, gapx = 6, gapy = 6;
+	int x0 = (w - (4 * tw + 3 * gapx)) / 2;
+	int y0 = top + f->h + 3;
+	uint16_t focus = ui_frame()->focus;
+	for (uint16_t i = 0; i < 8; i++)
+		hub_tile(hub_entry(i), x0 + (i % 4) * (tw + gapx), y0 + (i / 4) * (th + gapy), tw, th, i == focus);
+	ui_draw_banner(s);
+	ui_draw_bottom(s, hub_hint());
+}
+
 static const ui_scr_def_t hub_screen = {
-	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD, .hint = TRN(HINT_1_7_OPEN_BACK, "1-7 open  Back"),
-	.count = hub_count, .item = hub_item, .select = hub_select,
+	.name = "hub", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN,
+	.hint_fn = hub_hint, .count = hub_count, .item = hub_item, .select = hub_select, .draw = hub_draw,
 };
 
 // ======================= Actions on a station or talkgroup =======================
@@ -2682,7 +2862,7 @@ static void chlist_context(uint16_t i)
 }
 
 static const ui_scr_def_t chlist_screen = {
-	.name = "channels", .flags = SF_LIST | SF_FILTER | SF_FIELD, .prefix = TRN(TITLE_CHANNELS, "Channels"),
+	.name = "channels", .flags = SF_LIST | SF_FILTER | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_CHANNELS, "Channels"),
 	.hint = TRN(CHAN_HINT_LIST, TEXT_ALT_OPEN "OK details  # go  0-9 find"
 		TEXT_ALT_NEXT "OK details  # go" TEXT_ALT_CLOSE),
 	.empty = TRN(CHAN_EMPTY_NO_CHANNELS, "No channels"),
@@ -7387,6 +7567,17 @@ static const set_group_t groups[] = {
 };
 #define GROUPS	(sizeof groups / sizeof groups[0])
 
+// An icon per group, in the same order as groups[] (SF_CARDS draws it before the name)
+static const uint8_t group_icons[] = {
+	UI_ICON_SPEAKER, UI_ICON_DISPLAY, UI_ICON_VOICE, UI_ICON_LOCK, UI_ICON_LOCATION, UI_ICON_LINK,
+	UI_ICON_BATTERY, UI_ICON_KEY, UI_ICON_SHIELD, UI_ICON_RADIO,
+#if CONFIG_SIG_TONES
+	UI_ICON_WAVE,
+#endif
+	UI_ICON_SLIDERS,
+};
+_Static_assert(sizeof group_icons / sizeof group_icons[0] == GROUPS, "an icon per settings group");
+
 uint8_t ui_set_group_count(void) { return GROUPS; }
 tr_id_t ui_set_group_name(uint8_t g) { return g < GROUPS ? groups[g].name : TR_NONE; }
 
@@ -7500,6 +7691,7 @@ static void settings_item(uint16_t i, ui_item_t *it)
 {
 	str_copy(it->label, sizeof it->label, tr(groups[i].name));
 	item_num(it, (uint16_t)(i + 1u));
+	it->icon = group_icons[i];
 #if !(CONFIG_DMR && CONFIG_DMR_PRIVACY)
 	if (groups[i].items == NULL)
 		it->flags |= UI_ITEM_DIM;	// the Privacy placeholder
@@ -7525,7 +7717,7 @@ static void settings_select(uint16_t i, bool hold)
 }
 
 static const ui_scr_def_t settings_screen = {
-	.name = "settings", .flags = SF_LIST | SF_NUMBERED, .prefix = TRN(TITLE_SETTINGS, "Settings"),
+	.name = "settings", .flags = SF_LIST | SF_NUMBERED | SF_CARDS, .prefix = TRN(TITLE_SETTINGS, "Settings"),
 	.hint = TRN(HINT_0_9_OPEN_BACK, "0-9 open  Back"),
 	.count = settings_count, .item = settings_item, .select = settings_select,
 };

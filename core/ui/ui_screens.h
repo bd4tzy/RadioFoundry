@@ -93,6 +93,8 @@ typedef struct {
 	bool talk_back;		// the setting: after a call on the other channel, PTT talks there a while
 	uint8_t back_to;	// talk back running: the pane selected before it, UI_DUAL_NONE when none runs
 	uint32_t back_ms;	// ... when it goes back (moved on by a call or a transmission there)
+	uint8_t rssi_hist[2][12];	// each pane's signal, 0..100, oldest first: Home's history bars
+	uint32_t hist_ms;	// when the last sample was taken
 } ui_dual_t;
 #endif
 
@@ -150,6 +152,10 @@ typedef struct {
 	uint16_t auto_off_min;	// switch off after this long without use, 0 = never (Settings > Power saving)
 	uint16_t unread;	// unread messages
 	const char *home_hint;	// the hint for Home's idle state, built from the board's keys ("OK Menu *Quick #Joe")
+#if CONFIG_UI_COLOR
+	uint8_t home_hist[12];	// the single-channel Home's signal, 0..100, oldest first (concept C's history bars)
+	uint32_t home_hist_ms;	// when the last sample was taken
+#endif
 	ui_banner_t banner;
 #if CONFIG_DUAL_WATCH
 	ui_dual_t dual;
@@ -206,7 +212,11 @@ typedef struct {
 	color_t bg, fg, dim, line, tx, rx, warn, idle, pill_fg, pill_dark_fg, focus, hint_bg, priv;
 	color_t idle_fg;		// the idle pill's word (pill_fg is the word on the TX color)
 	color_t focus_fg;		// text on the focus highlight
+	color_t focus_soft;		// a selected card's background: the focus color, darkened
 	color_t chnum;			// Home's channel number
+	color_t panel;			// a card's background, a step off the screen's
+	color_t pane_a;			// A's identity color on Home
+	color_t pane_b;			// B's identity color on Home
 	color_t strip_bg;		// the filled status strip's background (its text is pill_dark_fg)
 	color_t strip_warn;		// warnings on it
 } ui_colors_t;
@@ -246,11 +256,18 @@ void ui_draw_banner(const ui_state_t *s);
 #define UI_ITEM_INFO	0x10u	// a text line, not something to pick (never focused)
 #define UI_ITEM_PREVIEW	0x20u	// the label is the start of a longer text (a message): shortened at its end, not the middle
 
+// Card rows (SF_CARDS): the icon before the label
+enum {
+	UI_ICON_NONE, UI_ICON_SPEAKER, UI_ICON_DISPLAY, UI_ICON_VOICE, UI_ICON_LOCK, UI_ICON_LOCATION, UI_ICON_LINK,
+	UI_ICON_BATTERY, UI_ICON_KEY, UI_ICON_RADIO, UI_ICON_WAVE, UI_ICON_SLIDERS, UI_ICON_SHIELD,
+};
+
 typedef struct {
 	char label[36];
 	char value[44];		// may hold text alternates (font.h); an empty last alternate leaves the value out
 	char num;		// key shown before the label ('1'..'9', '0'), 0 = none
 	uint8_t flags;
+	uint8_t icon;		// SF_CARDS: UI_ICON_* drawn before the label (0: none)
 } ui_item_t;
 
 typedef void (*ui_item_fn)(uint16_t i, ui_item_t *it);
@@ -265,6 +282,7 @@ typedef struct {
 	ui_item_fn item;
 	const char *empty;		// shown when count is 0
 	const char *hint;
+	bool cards;			// SF_CARDS: rows as cards on a 320 x 240 color panel
 } ui_list_t;
 
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l);

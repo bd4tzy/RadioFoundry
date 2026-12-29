@@ -1308,6 +1308,15 @@ bool ui_dual_vfo_key(void)
 	return true;
 }
 
+// A pane's signal for Home's history bars, 0..100; nothing heard is 0
+static uint8_t hist_level(const ui_dual_pane_t *p)
+{
+	if (!(p->rx || p->busy) || p->rssi_dbm >= 0 || p->rssi_dbm < -125)
+		return 0;
+	int v = ((int)p->rssi_dbm + 125) * 100 / 65;
+	return (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
+}
+
 // Every UI tick: which panes hear a call (both at once on a radio with two receivers), the last calls and their
 // panes, the watch going on after a transmission. True: redraw
 // Not inlined: its frame would add to ui_task's, which is on the UI's deepest drawing path (stack-check.md)
@@ -1438,6 +1447,17 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 		if (heard != UI_DUAL_NONE)
 			strcpy(d->caller, d->pane[heard].caller);
 		dirty = true;
+	}
+	// Home's signal history: a sample every 400 ms, the oldest shifted out; a shift that changes it redraws
+	if (now - d->hist_ms >= 400u) {
+		d->hist_ms = now;
+		for (uint8_t i = 0; i < 2; i++) {
+			uint8_t lv = hist_level(&d->pane[i]), old = d->rssi_hist[i][0];
+			memmove(d->rssi_hist[i], d->rssi_hist[i] + 1, sizeof d->rssi_hist[i] - 1);
+			d->rssi_hist[i][11] = lv;
+			if (old != lv)
+				dirty = true;
+		}
 	}
 	talk_back_poll(d, v, now);
 	return dirty || d->sel != sel0 || d->back_to != back0;

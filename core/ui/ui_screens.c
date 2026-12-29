@@ -5,6 +5,7 @@
 #include <string.h>
 #include "board.h"
 #include "ui_screens.h"
+#include "ui_nav.h"	// ui_target_t / ui_sb_target for Home's PTT target panel
 #include "fmt.h"
 #include "i18n.h"
 #include "ui_svc.h"
@@ -28,6 +29,14 @@ static uint8_t ui_theme;
 static uint8_t ui_accent;	// UI_ACCENT_*
 static bool ui_strip_fill;
 
+// Night's four reds, brightest first (red only: green and blue are 0, black is the background). Text is only ever the
+// two brightest; the darkest is a background under the brightest (the idle pill, the hint row), never a text color.
+// Pure red on black reaches 5.2:1 at most, so what must be read at a glance is the brightest on black or black on it
+#define NIGHT_R4	RGB565(255, 0, 0)
+#define NIGHT_R3	RGB565(176, 0, 0)
+#define NIGHT_R2	RGB565(112, 0, 0)
+#define NIGHT_R1	RGB565(56, 0, 0)
+
 // The highlight color over the theme's own (Settings > Display), one shade per color for both the filled status strip
 // (reverse video: the color as background, text and icons black) and the focus highlight (black text), so the two
 // match; also Home's channel number. All are light shades: black on each is at least 7.5:1 after RGB565 rounding.
@@ -35,15 +44,28 @@ static bool ui_strip_fill;
 // pill. Default keeps the theme's blue focus; its filled strip is light gray (white in high contrast). Built without CONFIG_UI_COLOR (radios
 // with only a monochrome screen) the theme's own colors stay. Night keeps its brightest red for all of them whatever the
 // highlight color, so nothing but red reaches the eye
+// Two RGB565 colors mixed, num/den of a
+static color_t color_mix(color_t a, color_t b, int num, int den)
+{
+	int ar = (a >> 11) & 0x1F, ag = (a >> 5) & 0x3F, ab = a & 0x1F;
+	int br = (b >> 11) & 0x1F, bg = (b >> 5) & 0x3F, bb = b & 0x1F;
+	int r = (ar * num + br * (den - num)) / den;
+	int g = (ag * num + bg * (den - num)) / den;
+	int bl = (ab * num + bb * (den - num)) / den;
+	return (color_t)((r << 11) | (g << 5) | bl);
+}
+
 static void accent_apply(void)
 {
 	ui_col.focus_fg = ui_col.fg;
 	ui_col.chnum = ui_col.dim;
+	ui_col.focus_soft = ui_col.focus;
 	if (!CONFIG_UI_COLOR)
 		return;
 	if (ui_theme == UI_THEME_NIGHT) {
 		ui_col.strip_bg = ui_col.focus = ui_col.chnum = ui_col.fg;
 		ui_col.strip_warn = ui_col.focus_fg = ui_col.bg;
+		ui_col.focus_soft = NIGHT_R1;
 		return;
 	}
 	static const color_t acc[UI_ACCENT_COUNT] = {
@@ -78,16 +100,12 @@ static void accent_apply(void)
 		ui_col.focus = c;
 		ui_col.focus_fg = RGB565(0, 0, 0);
 		ui_col.chnum = ui_theme == UI_THEME_LIGHT ? ui_col.fg : c;	// light shades don't read as digits on white
+	} else if (ui_theme == UI_THEME_DARK || ui_theme == UI_THEME_HIGH_CONTRAST) {
+		ui_col.focus_fg = RGB565(0, 0, 0);	// the theme's own (teal, cyan) are light
 	}
+	// A selected card's fill: the highlight, darkened into the screen's background
+	ui_col.focus_soft = color_mix(ui_col.focus, ui_col.bg, 1, 4);
 }
-
-// Night's four reds, brightest first (red only: green and blue are 0, black is the background). Text is only ever the
-// two brightest; the darkest is a background under the brightest (the idle pill, the hint row), never a text color.
-// Pure red on black reaches 5.2:1 at most, so what must be read at a glance is the brightest on black or black on it
-#define NIGHT_R4	RGB565(255, 0, 0)
-#define NIGHT_R3	RGB565(176, 0, 0)
-#define NIGHT_R2	RGB565(112, 0, 0)
-#define NIGHT_R1	RGB565(56, 0, 0)
 
 void ui_theme_set(uint8_t theme)
 {
@@ -107,6 +125,9 @@ void ui_theme_set(uint8_t theme)
 		ui_col.dim = ui_col.rx = ui_col.priv = NIGHT_R3;
 		ui_col.line = NIGHT_R2;
 		ui_col.idle = ui_col.hint_bg = NIGHT_R1;
+		ui_col.panel = NIGHT_R1;
+		ui_col.pane_a = NIGHT_R4;
+		ui_col.pane_b = NIGHT_R3;
 		ui_col.pill_fg = RGB565(0, 0, 0);	// on the brightest red
 		ui_col.idle_fg = NIGHT_R4;
 		accent_apply();
@@ -118,39 +139,52 @@ void ui_theme_set(uint8_t theme)
 		ui_col.fg = RGB565(0, 0, 0);
 		ui_col.dim = RGB565(88, 88, 88);
 		ui_col.line = RGB565(176, 176, 176);
-		ui_col.tx = RGB565(200, 0, 0);
+		ui_col.tx = RGB565(200, 64, 0);
 		ui_col.rx = RGB565(0, 136, 40);
 		ui_col.warn = RGB565(176, 96, 0);
 		ui_col.idle = RGB565(128, 128, 128);
-		ui_col.focus = RGB565(64, 128, 232);
+		ui_col.focus = RGB565(0, 120, 128);
 		ui_col.hint_bg = RGB565(224, 224, 224);
 		ui_col.priv = RGB565(0, 72, 200);
+		ui_col.panel = RGB565(236, 236, 236);
+		ui_col.pane_a = RGB565(0, 120, 128);
+		ui_col.pane_b = RGB565(192, 88, 0);
+		ui_col.idle_fg = RGB565(0, 0, 0);
 	} else if (theme == UI_THEME_HIGH_CONTRAST) {
 		// High contrast: pure black and white, saturated meaning colors, nothing gray
 		ui_col.bg = RGB565(0, 0, 0);
 		ui_col.fg = ui_col.dim = RGB565(255, 255, 255);
 		ui_col.line = RGB565(255, 255, 255);
-		ui_col.tx = RGB565(255, 0, 0);
+		ui_col.tx = RGB565(255, 128, 0);
 		ui_col.rx = RGB565(0, 255, 0);
 		ui_col.warn = RGB565(255, 255, 0);
 		ui_col.idle = RGB565(255, 255, 255);
-		ui_col.focus = RGB565(0, 0, 255);
+		ui_col.focus = RGB565(0, 255, 255);
 		ui_col.hint_bg = RGB565(0, 0, 0);
 		ui_col.priv = RGB565(0, 255, 255);
+		ui_col.panel = RGB565(0, 0, 0);
+		ui_col.pane_a = RGB565(0, 255, 255);
+		ui_col.pane_b = RGB565(255, 128, 0);
+		ui_col.pill_fg = RGB565(0, 0, 0);
+		ui_col.idle_fg = RGB565(0, 0, 0);
 	} else {
 		ui_col.bg = RGB565(0, 0, 0);
 		ui_col.fg = RGB565(255, 255, 255);
 		ui_col.dim = RGB565(168, 168, 168);
-		ui_col.line = RGB565(72, 72, 72);
-		ui_col.tx = RGB565(224, 32, 32);
+		ui_col.line = RGB565(56, 56, 56);
+		ui_col.tx = RGB565(255, 112, 32);
 		ui_col.rx = RGB565(40, 184, 72);
 		ui_col.warn = RGB565(240, 168, 0);
 		ui_col.idle = RGB565(96, 96, 96);
-		ui_col.focus = RGB565(32, 96, 200);
+		ui_col.focus = RGB565(72, 210, 210);
 		ui_col.hint_bg = RGB565(32, 32, 32);
 		ui_col.priv = RGB565(64, 140, 255);
+		ui_col.panel = RGB565(8, 8, 8);
+		ui_col.pane_a = RGB565(72, 210, 210);
+		ui_col.pane_b = RGB565(255, 160, 64);
+		ui_col.pill_fg = RGB565(0, 0, 0);	// on the orange TX
+		ui_col.idle_fg = RGB565(255, 255, 255);
 	}
-	ui_col.idle_fg = ui_col.pill_fg;
 	accent_apply();
 }
 
@@ -442,7 +476,7 @@ static int draw_top_as(const radio_view_t *v, radio_state_t st, const ui_state_t
 	}
 	switch (st) {
 	case RS_RX: word = "RX"; pbg = ui_col.rx; pfg = ui_col.pill_dark_fg; break;
-	case RS_TX: word = v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx; break;
+	case RS_TX: word = v->aprs_tx ? "TX APRS" : "TX"; pbg = ui_col.tx; pfg = ui_col.pill_fg; break;
 	case RS_TX_DENIED: word = TR(TOP_STATE_NO_TX, "NO TX"); pbg = ui_col.warn; pfg = ui_col.pill_dark_fg; break;
 	default: break;
 	}
@@ -2740,6 +2774,10 @@ static void draw_home_large(const radio_view_t *v, const ui_state_t *s)
 	gfx_text(f, 0, y, fit, c);
 }
 
+#if CONFIG_DUAL_WATCH
+static void ui_draw_home_c(const radio_view_t *v, const ui_state_t *s);
+#endif
+
 void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 {
 #if CONFIG_DUAL_WATCH
@@ -2755,6 +2793,14 @@ void ui_draw_home(const radio_view_t *v, const ui_state_t *s)
 		ui_draw_banner(s);
 		if (s->toast != NULL)
 			ui_draw_hint(s->toast, true);
+		return;
+	}
+#endif
+#if CONFIG_DUAL_WATCH
+	const ui_layout_t *L = &ui_layout;
+	if (!s->large_text && gfx_bpp() != 1 && gfx_width() >= 300 && gfx_height() >= 220 && L->small->h >= 16 &&
+	    L->large->h >= 24) {
+		ui_draw_home_c(v, s);	// the 320 x 240 color panel: the hero / sidebar Home (concept C)
 		return;
 	}
 #endif
@@ -3211,6 +3257,468 @@ static void dual_large(const radio_view_t *v, const ui_state_t *s)
 	}
 }
 
+// --- The color Home (concept C, 300 x 220 and up): the selected channel a hero card, the other a sidebar; the
+// battery below it and two tiles naming the keys that open the menu and quick settings. RX is green, TX orange, and
+// each pane keeps its own color (A teal, B orange) on its tag, its rail and its meter ---
+
+// A meter of n segments across w px with gap pixels between (the first ones a pixel wider, so it ends at w), lit of
+// them on
+static void c_meter(int x, int y, int w, int h, int n, int gap, int lit, color_t on, color_t off)
+{
+	int total = w - gap * (n - 1);
+	if (total < n) {
+		gap = 0;
+		total = w;
+	}
+	int sw = total / n, extra = total % n;
+	for (int i = 0; i < n; i++) {
+		int bw = sw + (i < extra ? 1 : 0);
+		gfx_fill(x, y, bw, h, i < lit ? on : off);
+		x += bw + gap;
+	}
+}
+
+// The history: each level 0..100 a bar up from the bottom, oldest at the left, on a baseline
+static void c_history(int x0, int y, int w, int h, const uint8_t *levels, int n, color_t c, color_t base)
+{
+	int x = x0, gap = 2, total = w - gap * (n - 1);
+	if (total < n) {
+		gap = 0;
+		total = w;
+	}
+	int sw = total / n, extra = total % n;
+	for (int i = 0; i < n; i++) {
+		int bw = sw + (i < extra ? 1 : 0);
+		int bh = h * levels[i] / 100;
+		gfx_fill(x, y + h - (bh < 2 ? 2 : bh), bw, bh < 2 ? 2 : bh, c);
+		x += bw + gap;
+	}
+	gfx_hline(x0, y + h, w, base);
+}
+
+// The two key tiles' icons: the menu (three lines) and quick settings (four tiles)
+static void c_icon_menu(int x, int y, color_t c)
+{
+	for (int i = 0; i < 3; i++) {
+		gfx_fill(x + 1, y + 4 + i * 6, 3, 3, c);
+		gfx_hline(x + 7, y + 5 + i * 6, 12, c);
+	}
+}
+
+static void c_icon_quick(int x, int y, color_t c)
+{
+	for (int j = 0; j < 2; j++)
+		for (int i = 0; i < 2; i++) {
+			gfx_rect(x + 1 + i * 10, y + 1 + j * 10, 8, 8, c);
+			gfx_fill(x + 3 + i * 10, y + 3 + j * 10, 4, 4, c);
+		}
+}
+
+// What a hero card shows: from a dual watch pane, or from the one channel of the single-channel Home
+typedef struct {
+	char tag[4];		// "A", "B", or the channel's number
+	color_t ident;		// the tag and rail color
+	const char *sub;	// "CH 3" or "VFO"
+	const char *name;
+	const char *detail;	// "TS1 CC1", or the caller while a call comes in
+	const char *zone;
+	uint32_t rx_hz, tx_hz;
+	int16_t rssi_dbm;
+	const uint8_t *hist;	// 12 levels, oldest first
+	bool tx, rx, entry;
+} c_card_t;
+
+static void c_hero_draw(const ui_state_t *s, const c_card_t *d, int x, int y, int w, int h)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *sm = L->small;
+	bool tx = d->tx, rx = d->rx;
+	color_t ident = d->ident;
+	color_t accent = tx ? ui_col.tx : rx ? ui_col.rx : ident;
+	char buf[48], fit[48];
+	sbuf_t b;
+
+	gfx_fill(x, y, w, h, ui_col.panel);
+	gfx_rect(x, y, w, h, accent);
+	gfx_fill(x, y, 4, h, accent);
+
+	// The tag, then its number and name
+	int ts = 28, ty = y + 8;
+	gfx_fill(x + 9, ty, ts, ts, rx ? ui_col.rx : ident);
+	gfx_text(sm, x + 9 + (ts - gfx_text_width(sm, d->tag)) / 2, ty + (ts - sm->h) / 2, d->tag, ui_col.bg);
+	int nx = x + 9 + ts + 8;
+	gfx_text(sm, nx, y + 7, d->sub, rx ? ui_col.rx : ui_col.dim);
+
+	// PTT, filled with the card's color, or TX in the transmit orange
+	int pill_y = y + 6;
+	const char *pw = tx ? "TX" : "PTT";
+	int pill_w = gfx_text_width(sm, pw) + 2 * (sm->w >= 8 ? 4 : 3);
+	int pill_x = x + w - 9 - pill_w;
+	gfx_pill(sm, pill_x, pill_y, sm->h, pw, tx ? ui_col.pill_fg : ui_col.bg, tx ? ui_col.tx : ident);
+	gfx_text_fit(sm, d->name, x + w - 9 - nx, fit, sizeof fit);	// below the pill: the card's width, not the pill's
+	gfx_text(sm, nx, y + 25, fit, rx ? ui_col.rx : ui_col.fg);
+
+	// The frequency, large; the VFO's typed digits while they are keyed
+	if (d->entry)
+		home_entry_text(s, buf, sizeof buf);
+	else {
+		sb_init(&b, buf, sizeof buf);
+		sb_freq(&b, tx ? d->tx_hz : d->rx_hz);
+	}
+	gfx_text_fit(L->large, buf, w - 18, fit, sizeof fit);
+	int fx = gfx_text(L->large, x + 9, y + 46, fit, d->entry ? ui_col.warn : tx ? ui_col.tx : rx ? ui_col.rx : ui_col.fg);
+	if (!d->entry && fx + sm->w / 2 + gfx_text_width(sm, "MHz") <= x + w - 9)
+		gfx_text(sm, fx + sm->w / 2, y + 62, "MHz", ui_col.dim);
+
+	// The detail (the caller while a call comes in), the zone at the right: both in the small font while they fit
+	// side by side, else the detail alone and the zone left to the sidebar or Home's other card
+	int dy = y + 82;
+	const font_t *tf = L->tiny;
+	char zfit[40] = "";
+	int zw = 0;
+	if (d->zone[0] != 0) {
+		gfx_text_fit(tf, d->zone, w - 18, zfit, sizeof zfit);
+		zw = gfx_text_width(tf, zfit);
+	}
+	int zx = x + w - 6 - zw;
+	int room = zx - (x + 6) - 4;	// a 4 px gap between the two
+	if (zw > 0 && d->detail[0] != 0 && room > 0 && gfx_text_width(tf, d->detail) <= room) {
+		gfx_text(tf, x + 6, dy + 1, d->detail, rx ? ui_col.rx : ui_col.dim);
+		gfx_text(tf, zx, dy + 1, zfit, ui_col.dim);
+	} else if (d->detail[0] != 0) {
+		gfx_text_fit(sm, d->detail, w - 18, fit, sizeof fit);
+		gfx_text(sm, x + 9, dy, fit, rx ? ui_col.rx : ui_col.dim);
+	} else if (zw > 0) {
+		gfx_text(tf, zx, dy + 1, zfit, ui_col.dim);
+	}
+
+	// Below: TX, an orange block; else the signal, its meter and the history in the card's color (green receiving)
+	int by = y + 104, bw = w - 18, bh = h - 104 - 11;
+	if (tx) {
+		gfx_fill(x + 9, by, bw, bh, ui_col.tx);
+		gfx_text(L->large, x + 9 + (bw - gfx_text_width(L->large, "TX")) / 2, by + (bh - L->large->h) / 2 - sm->h / 2,
+			 "TX", ui_col.pill_fg);
+		gfx_text_fit(sm, TR(HOME_TX_WORD, "Transmitting"), bw, fit, sizeof fit);
+		gfx_text(sm, x + 9 + (bw - gfx_text_width(sm, fit)) / 2, by + bh - sm->h - 8, fit, ui_col.pill_fg);
+	} else {
+		static const uint8_t flat[12];
+		color_t mc = rx ? ui_col.rx : accent;
+		int16_t dbm = d->rssi_dbm < 0 ? d->rssi_dbm : -120;
+		int lit = rssi_bars(dbm) * 14 / 4;
+		c_meter(x + 9, by, bw, 12, 14, 2, lit, mc, ui_col.hint_bg);
+		sb_init(&b, buf, sizeof buf);
+		sb_i32(&b, dbm);
+		sb_str(&b, " dBm");
+		int lx = gfx_text(sm, x + 9, by + 18, TR(GPS_TITLE_SIGNAL, "Signal"), mc);
+		gfx_text(sm, lx + 8, by + 18, buf, ui_col.dim);
+		int hh = bh - 42;
+		c_history(x + 9, by + 40, bw, hh < 8 ? 8 : hh, d->hist != NULL ? d->hist : flat, 12, mc, ui_col.line);
+	}
+}
+
+static void c_hero(const radio_view_t *v, const ui_state_t *s, int i, int x, int y, int w, int h)
+{
+	const ui_dual_pane_t *p = &s->dual.pane[i];
+	char sub[16];
+	sbuf_t b;
+	c_card_t d;
+
+	sb_init(&b, sub, sizeof sub);
+	if (p->vfo)
+		sb_str(&b, "VFO");
+	else {
+		sb_str(&b, "CH ");
+		sb_u32(&b, p->number, 1);
+	}
+	memset(&d, 0, sizeof d);
+	d.tag[0] = i ? 'B' : 'A';
+	d.ident = i ? ui_col.pane_b : ui_col.pane_a;
+	d.sub = sub;
+	d.name = p->vfo ? "VFO" : p->name;
+	d.tx = v->state == RS_TX && s->dual.sel == i;
+	d.rx = p->rx && !d.tx;
+	d.entry = s->entry && p->vfo && s->dual.sel == i;
+	d.detail = d.rx && p->caller[0] ? p->caller : p->detail;
+	d.zone = p->zone;
+	d.rx_hz = p->rx_hz;
+	d.tx_hz = v->ch.tx_hz;
+	d.rssi_dbm = p->rssi_dbm;
+	d.hist = s->dual.rssi_hist[i];
+	c_hero_draw(s, &d, x, y, w, h);
+}
+
+static void c_side(const radio_view_t *v, const ui_state_t *s, int i, int x, int y, int w, int h)
+{
+	const ui_layout_t *L = &ui_layout;
+	const ui_dual_pane_t *p = &s->dual.pane[i];
+	const font_t *sm = L->small, *tf = L->tiny;
+	bool tx = v->state == RS_TX && s->dual.sel == i;
+	bool rx = p->rx && !tx;
+	color_t ident = i ? ui_col.pane_b : ui_col.pane_a;
+	char buf[48], fit[48];
+	sbuf_t b;
+
+	gfx_fill(x, y, w, h, ui_col.panel);
+	gfx_rect(x, y, w, h, rx || p->busy ? ui_col.rx : ui_col.line);
+	gfx_fill(x, y, 3, h, rx ? ui_col.rx : ident);
+
+	const char *letter = i ? "B" : "A";
+	int ty = y + 5;
+	gfx_fill(x + 7, ty, 20, 20, rx ? ui_col.rx : ident);
+	gfx_text(sm, x + 7 + (20 - gfx_text_width(sm, letter)) / 2, ty + (20 - sm->h) / 2, letter, ui_col.bg);
+	sb_init(&b, buf, sizeof buf);
+	if (p->vfo)
+		sb_str(&b, "VFO");
+	else {
+		sb_str(&b, "CH ");
+		sb_u32(&b, p->number, 1);
+	}
+	gfx_text(sm, x + 31, ty, buf, rx ? ui_col.rx : ui_col.dim);
+
+	const char *pname = p->vfo ? "VFO" : p->name;
+	if (gfx_text_width(sm, pname) <= w - 14) {
+		gfx_text(sm, x + 7, y + 25, pname, ui_col.fg);
+	} else {
+		gfx_text_fit(tf, pname, w - 10, fit, sizeof fit);	// a name of ordinary length in the smaller font
+		gfx_text(tf, x + 6, y + 26, fit, ui_col.fg);
+	}
+
+	sb_init(&b, buf, sizeof buf);
+	sb_freq(&b, tx ? v->ch.tx_hz : p->rx_hz);
+	gfx_text_fit(L->medium, buf, w - 12, fit, sizeof fit);
+	gfx_text(L->medium, x + 6, y + 43, fit, rx ? ui_col.rx : ui_col.fg);
+
+	gfx_text_fit(L->tiny, p->detail, w - 12, fit, sizeof fit);
+	gfx_text(L->tiny, x + 6, y + 69, fit, ui_col.dim);
+
+	// The zone it is in; receiving, the meter and the RX pill; Busy while the watch waits on the other pane
+	if (rx) {
+		int lit = rssi_bars(p->rssi_dbm < 0 ? p->rssi_dbm : -120) * 4 / 4;
+		c_meter(x + 7, y + 94, 36, 4, 4, 3, lit, ui_col.rx, ui_col.hint_bg);
+		gfx_pill(sm, x + w - 7 - gfx_text_width(sm, "RX") - 8, y + 88, sm->h, "RX", ui_col.pill_dark_fg, ui_col.rx);
+	} else if (p->busy) {
+		gfx_text(sm, x + 7, y + 88, TR(DUAL_STATE_BUSY, "Busy"), ui_col.rx);
+	}
+	// No zone on this narrow pane: the wide card or the sidebar names it, and a name of ordinary length does not fit
+	// in 95 px here
+}
+
+static void c_key_tile(int x, int y, int w, int h, bool quick)
+{
+	const font_t *sm = ui_layout.small;
+	char fit[48];
+	gfx_fill(x, y, w, h, ui_col.panel);
+	gfx_rect(x, y, w, h, ui_col.line);
+	if (quick)
+		c_icon_quick(x + (w - 20) / 2, y + 1, ui_col.fg);
+	else
+		c_icon_menu(x + (w - 20) / 2, y + 1, ui_col.fg);
+	const char *label = quick ? TR(QUICK_TITLE, "Quick") : TR(FIND_CHIP_MENU, "Menu");
+	gfx_text_fit(sm, label, w - 4, fit, sizeof fit);
+	gfx_text(sm, x + (w - gfx_text_width(sm, fit)) / 2, y + h - sm->h - 2, fit, ui_col.fg);
+}
+
+// The battery card under the sidebar: the level, and under it whether dual watch is on
+static void c_battery(const ui_state_t *s, int x, int y, int w, bool dual)
+{
+	const font_t *sm = ui_layout.small;
+	char buf[32];
+	sbuf_t b;
+	gfx_fill(x, y, w, 40, ui_col.panel);
+	gfx_rect(x, y, w, 40, ui_col.line);
+#if CONFIG_DUAL_WATCH
+	int ty = y + 3;		// the dual watch line under it takes the card's second row
+#else
+	int ty = y + 10;
+#endif
+	if (!s->no_battery) {
+		if (RFOUNDRY_CHARGE && s->charging)
+			gfx_icon_battery_charging(x + 7, ty + 3, 22, 11, s->battery_pct, ui_col.fg, ui_col.fg, ui_col.panel);
+		else
+			gfx_icon_battery(x + 7, ty + 3, 22, 11, s->battery_pct, ui_col.fg, ui_col.fg);
+		sb_init(&b, buf, sizeof buf);
+		sb_u32(&b, s->battery_pct, 1);
+		sb_chr(&b, '%');
+		gfx_text(sm, x + 34, ty, buf, ui_col.fg);
+	}
+#if CONFIG_DUAL_WATCH
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, TR(TOP_CHIP_DUAL, "DUAL"));
+	sb_chr(&b, ' ');
+	sb_str(&b, dual ? TR(VALUE_ON, "On") : TR(VALUE_OFF, "Off"));
+	gfx_text(sm, x + 7, y + 21, buf, ui_col.dim);
+#endif
+}
+
+static void ui_draw_home_dual_c(const radio_view_t *v, const ui_state_t *s)
+{
+	const ui_layout_t *L = &ui_layout;
+	int w = gfx_width();
+	gfx_clear(ui_col.bg);
+	ui_draw_top(v, s, NULL, NULL);
+	int top = L->strip_h + 3, bottom = L->hint_y - 3;
+	int sx = 200, sw = w - sx - 3;	// 107 px beside the hero on the 310 px panel: a channel name and a 7 digit frequency fit
+	c_hero(v, s, s->dual.sel, 3, top, sx - 6, bottom - top + 1);
+	c_side(v, s, !s->dual.sel, sx, top, sw, 108);
+	int by = top + 108 + 4;
+	c_battery(s, sx, by, sw, true);
+	int ky = by + 44, kh = bottom - ky + 1;
+	int tw = (sw - 5) / 2;
+	c_key_tile(sx, ky, tw, kh, false);
+	c_key_tile(sx + tw + 5, ky, tw, kh, true);
+	ui_draw_banner(s);
+	ui_draw_bottom(s, home_hint(v, s));
+}
+
+// The one channel's hero: its number, name, frequency and the line under them (slot and color code, tone and width)
+static void c_home_card(const radio_view_t *v, const ui_state_t *s, c_card_t *d, char *sub, size_t sublen,
+			char *detail, size_t detlen)
+{
+	sbuf_t b;
+	memset(d, 0, sizeof *d);
+	if (v->vfo) {
+		str_copy(d->tag, sizeof d->tag, "V");
+		str_copy(sub, sublen, "VFO");
+		d->name = "VFO";
+	} else {
+		sb_init(&b, d->tag, sizeof d->tag);
+		sb_u32(&b, v->channel_number, 1);
+		sb_init(&b, sub, sublen);
+		sb_str(&b, "CH ");
+		sb_u32(&b, v->channel_number, 1);
+		d->name = v->ch.name;
+	}
+	d->ident = ui_col.pane_a;
+	d->sub = sub;
+	d->tx = v->state == RS_TX;
+	d->rx = !d->tx && (v->state == RS_RX || (v->state == RS_IDLE && squelch_held_open(v)));
+	d->entry = s->entry && v->vfo;
+	d->zone = v->vfo ? "VFO" : v->zone_name;
+	d->rx_hz = v->ch.rx_hz;
+	d->tx_hz = v->ch.tx_hz;
+	d->rssi_dbm = v->rssi_dbm;
+#if CONFIG_UI_COLOR
+	d->hist = s->home_hist;
+#endif
+	sb_init(&b, detail, detlen);
+#if CONFIG_DMR
+	if (v->ch.mode == RADIO_MODE_DMR) {
+		sb_str(&b, "TS");
+		sb_u32(&b, v->ch.timeslot ? v->ch.timeslot : 1, 1);
+		sb_str(&b, " CC");
+		sb_u32(&b, v->ch.color_code, 1);
+		d->detail = detail;
+		return;
+	}
+#endif
+	if (v->am) {
+		sb_str(&b, TR(HOME_CHIP_AIR_BAND_AM, "Air Band AM"));
+	} else if (v->ch.mode == RADIO_MODE_FM) {
+		if (v->ch.rx_tone.type == TONE_NONE && v->ch.tx_tone.type == TONE_NONE) {
+			sb_str(&b, TR(CHIP_NO_TONE, "No tone"));
+		} else {
+			const subtone_t *t = v->ch.tx_tone.type != TONE_NONE ? &v->ch.tx_tone : &v->ch.rx_tone;
+			if (t->type == TONE_CTCSS)
+				sb_chr(&b, 'T');
+			sb_tone(&b, t);
+		}
+		sb_str(&b, v->ch.bw == RADIO_BW_25K ? " 25k" : " 12.5k");
+	} else {
+		sb_str(&b, mode_word(v));
+	}
+	d->detail = detail;
+}
+
+// The sidebar under the hero when dual watch is off: the zone and place in it, and what PTT would call
+static void c_zone_panel(const radio_view_t *v, const ui_state_t *s, int x, int y, int w, int h)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *sm = L->small, *tiny = L->tiny;
+	char buf[48], fit[40], lines[2][64];
+	const char *label = TR(WORD_ZONE, "Zone");
+	sbuf_t b;
+
+	gfx_fill(x, y, w, h, ui_col.panel);
+	gfx_rect(x, y, w, h, ui_col.line);
+	gfx_fill(x, y, 3, h, ui_col.pane_b);
+
+	// The label at the left, the place in the zone (or the VFO's step) at the right of that line
+	sb_init(&b, buf, sizeof buf);
+	if (v->vfo) {
+		label = TR(HOME_LABEL_STEP, "Step ");
+		uint32_t st = v->vfo_step_hz;
+		sb_u32(&b, st / 1000u, 1);
+		if (st % 1000u) {
+			sb_chr(&b, '.');
+			sb_u32(&b, (st % 1000u) / 10u, 2);
+			if (b.p[-1] == '0') { b.p[-1] = 0; b.p--; }
+		}
+		sb_chr(&b, 'k');
+	} else if (v->zone_size) {
+		sb_u32(&b, v->zone_pos + 1u, 1);
+		sb_chr(&b, '/');
+		sb_u32(&b, v->zone_size, 1);
+	}
+	gfx_text(tiny, x + 7, y + 4, label, ui_col.dim);
+	if (buf[0] != 0) {
+		int bx = x + w - 7 - gfx_text_width(tiny, buf);
+		if (bx >= x + 7 + gfx_text_width(tiny, label) + 4)
+			gfx_text(tiny, bx, y + 4, buf, ui_col.dim);
+	}
+	// The zone name on two lines: an ordinary name fits here where one line of it did not
+	int nz = wrap_lines(sm, v->vfo ? "VFO" : v->zone_name, w - 14, 2, lines, false);
+	for (int i = 0; i < nz; i++)
+		gfx_text(sm, x + 7, y + 21 + i * sm->h, lines[i], ui_col.fg);
+	gfx_hline(x + 7, y + 60, w - 14, ui_col.line);
+
+	// What PTT talks to (DMR), or the mode and power
+	gfx_text(tiny, x + 7, y + 66, "PTT", ui_col.dim);
+#if CONFIG_DMR
+	if (v->ch.mode == RADIO_MODE_DMR && v->dmr.target_id != 0) {
+		ui_target_t t;
+		memset(&t, 0, sizeof t);
+		t.id = v->dmr.target_id;
+		t.group = !v->dmr.target_private;
+		str_copy(t.name, sizeof t.name, v->dmr.target_name);
+		ui_sb_target(buf, sizeof buf, &t);
+		gfx_text_fit(tiny, buf, w - 9, fit, sizeof fit);	// to the border: "TG 3100 USA" just fits
+		gfx_text(tiny, x + 7, y + 82, fit, ui_col.fg);
+		return;
+	}
+#endif
+	sb_init(&b, buf, sizeof buf);
+	sb_str(&b, mode_word(v));
+	sb_chr(&b, ' ');
+	sb_str(&b, ui_power_name(v->power, v->ch.tx_hz));
+	gfx_text_fit(sm, buf, w - 14, fit, sizeof fit);
+	gfx_text(sm, x + 7, y + 82, fit, ui_col.fg);
+}
+
+// The single-channel Home in the color design: the hero fills the left, the zone and PTT target the sidebar
+static void ui_draw_home_c(const radio_view_t *v, const ui_state_t *s)
+{
+	const ui_layout_t *L = &ui_layout;
+	int w = gfx_width();
+	char sub[16], detail[32];
+	c_card_t d;
+
+	gfx_clear(ui_col.bg);
+	ui_draw_top(v, s, NULL, NULL);
+	int top = L->strip_h + 3, bottom = L->hint_y - 3;
+	int sx = 200, sw = w - sx - 3;	// 107 px beside the hero on the 310 px panel: a channel name and a 7 digit frequency fit
+	c_home_card(v, s, &d, sub, sizeof sub, detail, sizeof detail);
+	c_hero_draw(s, &d, 3, top, sx - 6, bottom - top + 1);
+	c_zone_panel(v, s, sx, top, sw, 108);
+	int by = top + 108 + 4;
+	c_battery(s, sx, by, sw, false);
+	int ky = by + 44, kh = bottom - ky + 1;
+	int tw = (sw - 5) / 2;
+	c_key_tile(sx, ky, tw, kh, false);
+	c_key_tile(sx + tw + 5, ky, tw, kh, true);
+	ui_draw_banner(s);
+	ui_draw_bottom(s, home_hint(v, s));
+}
+
 // One call of the list: its pane's letter in an outline tag, the caller, how long ago at the right
 static void dual_call(int y, uint8_t pane, const char *caller, uint32_t age_ms, color_t c)
 {
@@ -3347,6 +3855,11 @@ void ui_draw_home_dual(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
 	int w = gfx_width();
+	if (!s->large_text && gfx_bpp() != 1 && w >= 300 && gfx_height() >= 220 && L->small->h >= 16 &&
+	    L->large->h >= 24) {
+		ui_draw_home_dual_c(v, s);	// the 320 x 240 color panel: the hero / sidebar Home (concept C)
+		return;
+	}
 	gfx_clear(ui_col.bg);
 	ui_draw_top(v, s, NULL, NULL);
 	if (s->large_text) {
@@ -3739,11 +4252,236 @@ int ui_list_rows(const ui_list_t *l)
 	return n < 1 ? 1 : n;
 }
 
+// A circle outline or disc, from horizontal spans (no arcs in gfx)
+static void card_circle(int cx, int cy, int r, color_t c, bool filled)
+{
+	for (int dy = -r; dy <= r; dy++) {
+		int dx = 0;
+		while ((dx + 1) * (dx + 1) + dy * dy <= r * r)
+			dx++;
+		if (filled) {
+			gfx_hline(cx - dx, cy + dy, 2 * dx + 1, c);
+		} else {
+			gfx_pixel(cx - dx, cy + dy, c);
+			gfx_pixel(cx + dx, cy + dy, c);
+		}
+	}
+}
+
+// A 16 x 16 icon for a card row (UI_ICON_*), one color
+static void card_icon(int id, int x, int y, color_t c)
+{
+	switch (id) {
+	case UI_ICON_SPEAKER:
+		gfx_fill(x + 1, y + 5, 4, 6, c);
+		for (int i = 0; i < 5; i++)
+			gfx_vline(x + 5 + i, y + 7 - i, 2 + 2 * i, c);
+		gfx_hline(x + 11, y + 5, 2, c);
+		gfx_hline(x + 12, y + 7, 2, c);
+		gfx_hline(x + 11, y + 10, 2, c);
+		break;
+	case UI_ICON_DISPLAY:
+		gfx_rect(x + 2, y + 3, 12, 8, c);
+		gfx_fill(x + 4, y + 6, 4, 1, c);
+		gfx_vline(x + 7, y + 11, 2, c);
+		gfx_hline(x + 4, y + 13, 8, c);
+		break;
+	case UI_ICON_VOICE:
+		gfx_rect(x + 2, y + 3, 12, 8, c);
+		gfx_hline(x + 4, y + 5, 8, c);
+		gfx_hline(x + 4, y + 7, 6, c);
+		gfx_hline(x + 4, y + 11, 4, c);
+		gfx_hline(x + 4, y + 12, 3, c);
+		gfx_hline(x + 4, y + 13, 2, c);
+		break;
+	case UI_ICON_LOCK:
+		gfx_rect(x + 5, y + 2, 6, 5, c);
+		gfx_fill(x + 4, y + 7, 8, 7, c);
+		break;
+	case UI_ICON_LOCATION:
+		card_circle(x + 8, y + 6, 4, c, true);
+		for (int i = 0; i < 7; i++) {
+			int half = (6 - i) / 2;
+			gfx_hline(x + 8 - half, y + 9 + i, 2 * half + 1, c);
+		}
+		break;
+	case UI_ICON_LINK:
+		gfx_rect(x + 1, y + 6, 8, 6, c);
+		gfx_rect(x + 7, y + 4, 8, 6, c);
+		break;
+	case UI_ICON_BATTERY:
+		gfx_rect(x + 1, y + 5, 12, 7, c);
+		gfx_fill(x + 13, y + 7, 2, 3, c);
+		gfx_fill(x + 3, y + 7, 4, 3, c);
+		break;
+	case UI_ICON_KEY:
+		card_circle(x + 4, y + 6, 3, c, false);
+		gfx_hline(x + 7, y + 6, 7, c);
+		gfx_hline(x + 7, y + 7, 7, c);
+		gfx_vline(x + 11, y + 8, 3, c);
+		gfx_vline(x + 13, y + 8, 2, c);
+		break;
+	case UI_ICON_RADIO:
+		gfx_rect(x + 4, y + 6, 9, 9, c);
+		gfx_vline(x + 11, y + 1, 5, c);
+		gfx_fill(x + 2, y + 8, 2, 3, c);
+		gfx_hline(x + 6, y + 9, 5, c);
+		gfx_fill(x + 6, y + 12, 4, 1, c);
+		break;
+	case UI_ICON_WAVE: {
+		static const uint8_t yv[14] = { 8, 5, 3, 5, 8, 11, 13, 11, 8, 5, 3, 5, 8, 8 };
+		for (int i = 0; i < 14; i++)
+			gfx_fill(x + 1 + i, y + yv[i], 1, 2, c);
+		break;
+	}
+	case UI_ICON_SLIDERS: {
+		static const uint8_t knob[3] = { 3, 9, 5 };
+		for (int i = 0; i < 3; i++) {
+			int yy = y + 3 + i * 4;
+			gfx_hline(x + 1, yy, 14, c);
+			gfx_fill(x + knob[i], yy - 1, 3, 3, c);
+		}
+		break;
+	}
+	case UI_ICON_SHIELD:
+		gfx_hline(x + 2, y + 2, 12, c);
+		gfx_vline(x + 2, y + 2, 7, c);
+		gfx_vline(x + 13, y + 2, 7, c);
+		for (int i = 0; i < 5; i++)
+			gfx_hline(x + 3 + i, y + 9 + i, 10 - 2 * i, c);
+		break;
+	default:
+		break;
+	}
+}
+
+// A chevron (">") at x, y, 5 x 10
+static void card_chevron(int x, int y, color_t c)
+{
+	for (int i = 0; i < 5; i++) {
+		gfx_fill(x + i, y + i, 2, 1, c);
+		gfx_fill(x + i, y + 9 - i, 2, 1, c);
+	}
+}
+
+// Rows as cards on the 320 x 240 color panel: a number badge (or an icon), the label, a second line and a big value
+// (a channel's frequency at the right); the focus is a tinted card with a colored edge
+static void ui_draw_cards(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
+{
+	const ui_layout_t *L = &ui_layout;
+	const font_t *sm = L->small, *tn = L->tiny, *md = L->medium;
+	int w = gfx_width();
+	gfx_clear(ui_col.bg);
+	int y = list_top(v, s, l, true);
+	int y_end = list_bottom(s);
+	const int rh = 34, pitch = 35;
+	int rows = (y_end - y) / pitch;
+	if (rows < 1)
+		rows = 1;
+	if (rows > 5)
+		rows = 5;
+	uint16_t top = l->top != NULL ? *l->top : 0;
+	if (l->focus < top)
+		top = l->focus;
+	if (l->focus >= top + rows)
+		top = (uint16_t)(l->focus - rows + 1);
+	if (top + rows > l->count)
+		top = (uint16_t)(l->count > rows ? l->count - rows : 0);
+	if (l->top != NULL)
+		*l->top = top;
+	if (l->count == 0 && l->empty != NULL) {
+		char fit[64];
+		gfx_text_fit(sm, l->empty, w - 12, fit, sizeof fit);
+		gfx_text(sm, 6, y + 4, fit, ui_col.dim);
+	}
+	for (int r = 0; r < rows && top + r < l->count; r++) {
+		uint16_t i = (uint16_t)(top + r);
+		ui_item_t it;
+		memset(&it, 0, sizeof it);
+		l->item(i, &it);
+		int ry = y + r * pitch;
+		bool focus = i == l->focus && !(it.flags & UI_ITEM_INFO);
+		bool dim = (it.flags & UI_ITEM_DIM) && gfx_bpp() != 1;
+		color_t fg = dim ? ui_col.line : ui_col.fg;
+		color_t dfg = dim ? ui_col.line : ui_col.dim;
+		gfx_fill(3, ry, w - 6, rh, focus ? ui_col.focus_soft : ui_col.panel);
+		gfx_rect(3, ry, w - 6, rh, focus ? ui_col.focus : ui_col.line);
+		gfx_fill(3, ry, 3, rh, focus ? ui_col.focus : ui_col.line);
+		if (it.icon != UI_ICON_NONE) {
+			// Settings: the icon, the label and a chevron
+			card_icon(it.icon, 10, ry + 9, focus ? ui_col.focus : dfg);
+			char fit[48];
+			gfx_text_fit(sm, it.label, w - 6 - 34 - 20, fit, sizeof fit);
+			gfx_text(sm, 34, ry + (rh - sm->h) / 2, fit, focus ? ui_col.fg : fg);
+			card_chevron(w - 16, ry + 12, focus ? ui_col.focus : dfg);
+		} else {
+			// Channels: a number badge, the name, the detail and the frequency
+			int x = 40;
+			char badge[8] = "", val[48] = "";
+			const char *name = it.label;
+			int bn = 0;
+			while (name[0] >= '0' && name[0] <= '9' && bn < (int)sizeof badge - 1)
+				badge[bn++] = *name++;
+			badge[bn] = 0;
+			if (bn > 0 && *name == ' ')
+				name++;
+			if (bn == 0)
+				name = it.label;
+			bool more = true;
+			gfx_text_alt(it.value, 0, val, sizeof val, &more);
+			char freq[24] = "";
+			const char *detail = val;
+			char *sp = strchr(val, ' ');
+			if (val[0] >= '0' && val[0] <= '9' && strchr(val, '.') != NULL && sp != NULL) {
+				size_t n = (size_t)(sp - val);
+				if (n >= sizeof freq)
+					n = sizeof freq - 1;
+				memcpy(freq, val, n);
+				freq[n] = 0;
+				detail = sp + 1;
+			}
+			int fw = 0, name_end = w - 12;
+			if (freq[0] != 0) {
+				fw = gfx_text_width(md, freq);
+				int fx = w - 8 - fw;
+				gfx_text(md, fx, ry + 4, freq, dim ? ui_col.line : ui_col.fg);
+				name_end = fx - 6;
+			}
+			if (badge[0] != 0) {
+				gfx_fill(9, ry + 5, 24, 24, focus ? ui_col.focus : ui_col.hint_bg);
+				if (!focus)
+					gfx_rect(9, ry + 5, 24, 24, ui_col.line);
+				gfx_text(sm, 9 + (24 - gfx_text_width(sm, badge)) / 2, ry + 5 + (24 - sm->h) / 2, badge,
+					 focus ? ui_col.bg : fg);
+				if (it.flags & UI_ITEM_TEMP)
+					gfx_fill(29, ry + 4, 4, 4, ui_col.warn);
+			}
+			char fit[48];
+			gfx_text_fit(sm, name, name_end - x, fit, sizeof fit);
+			gfx_text(sm, x, ry, fit, fg);
+			if (detail[0] != 0) {
+				gfx_text_fit(tn, detail, name_end - x, fit, sizeof fit);
+				gfx_text(tn, x, ry + sm->h, fit, dfg);	// right below the name, the 16 px cell inside the card
+			}
+		}
+	}
+	if (top > 0)
+		gfx_fill(w - 3, y, 3, 2, ui_col.dim);
+	if (top + rows < l->count)
+		gfx_fill(w - 3, y + rows * pitch - 2, 3, 2, ui_col.dim);
+	ui_draw_banner(s);
+	ui_draw_bottom(s, l->hint);
+}
+
 void ui_draw_list(const radio_view_t *v, const ui_state_t *s, const ui_list_t *l)
 {
 	const ui_layout_t *L = &ui_layout;
 	const font_t *f = L->small;
 	int w = gfx_width();
+	if (l->cards && gfx_bpp() != 1 && w >= 300 && gfx_height() >= 220 && L->small->h >= 16) {
+		ui_draw_cards(v, s, l);
+		return;
+	}
 	gfx_clear(ui_col.bg);
 	int y = list_top(v, s, l, true);
 	int y_end = list_bottom(s);
@@ -4269,7 +5007,7 @@ static void __attribute__((noinline)) draw_quick_list(const radio_view_t *v, con
 	ui_list_t l = { TR(QUICK_TITLE, "Quick"), v->vfo ? "VFO" : v->ch.name, NULL, NULL, UI_QUICK_TILES,
 		quick_list_focus, &top,
 			quick_list_item, NULL, split_hint != NULL ? split_hint :
-				TR(QUICK_HINT, "1-9 change  Hold OK save") };
+				TR(QUICK_HINT, "1-9 change  Hold OK save"), false };
 	ui_draw_list(v, s, &l);
 }
 

@@ -6873,7 +6873,7 @@ static void test_ui_settings(void)
 		raw->theme = 0xFF;
 		raw->updown_home = 3;
 		raw->sound_flags = SETTINGS_KNOB_LOCK;
-		raw->accent = SETTINGS_ACCENT_PLAIN | 5;
+		raw->accent = SETTINGS_ACCENT_FILLED | 5;
 		raw->low_batt_pct = 17;
 		settings_end(0);
 		CHECK(ui_svc_setting_get(UI_SET_BRIGHTNESS) == 100 && ui_svc_setting_get(UI_SET_MIC_GAIN) == 5 &&
@@ -6882,7 +6882,7 @@ static void test_ui_settings(void)
 		CHECK(ui_svc_setting_get(UI_SET_LANGUAGE) == ('e' << 8 | 's') && ui_svc_setting_get(UI_SET_AUTO_OFF_MIN) == 0x1234);
 		CHECK(ui_svc_setting_get(UI_SET_THEME) == 3 && ui_svc_setting_get(UI_SET_UPDOWN_HOME) == 0);
 		CHECK(ui_svc_setting_get(UI_SET_KNOB_WHEN_LOCKED) == 0 && ui_svc_setting_get(UI_SET_LOW_BATTERY) == 17);
-		CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 5 && ui_svc_setting_get(UI_SET_STRIP) == 0);
+		CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 5 && ui_svc_setting_get(UI_SET_STRIP) == 1);
 		// The hand mic speaker shares sound_flags with the knob lock (SETTINGS_SOUND_HANDSET_SPK beside
 		// SETTINGS_KNOB_LOCK): an older record (bit clear) reads as off, and setting one leaves the other alone
 		CHECK(ui_svc_setting_get(UI_SET_HANDSET_SPK) == 0);
@@ -6910,17 +6910,17 @@ static void test_ui_settings(void)
 		settings_end(0);
 	}
 	// The highlight color and the filled strip share settings_t.accent: setting one keeps the other. A zero byte (new
-	// or older records) is the defaults: the theme's highlight, the strip filled
-	CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 0 && ui_svc_setting_get(UI_SET_STRIP) == 1);
+	// or older records) is the defaults: the theme's highlight, the strip plain
+	CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 0 && ui_svc_setting_get(UI_SET_STRIP) == 0);
 	CHECK(ui_svc_setting_set(UI_SET_ACCENT, 2) && ui_svc_setting_set(UI_SET_STRIP, 0));
 	CHECK(ui_svc_setting_set(UI_SET_ACCENT, 9) && ui_svc_setting_get(UI_SET_ACCENT) == 7 &&
 	      ui_svc_setting_get(UI_SET_STRIP) == 0);
 	settings_read(&sv);
-	CHECK(sv.accent == (7 | SETTINGS_ACCENT_PLAIN));
+	CHECK(sv.accent == 7);
 	CHECK(ui_svc_setting_set(UI_SET_STRIP, 1) && ui_svc_setting_get(UI_SET_ACCENT) == 7);
 	CHECK(ui_svc_setting_set(UI_SET_ACCENT, 0) && ui_svc_setting_get(UI_SET_STRIP) == 1);
 	settings_read(&sv);
-	CHECK(sv.accent == 0);
+	CHECK(sv.accent == SETTINGS_ACCENT_FILLED);
 	CHECK(ui_svc_setting_set(UI_SET_UPDOWN_HOME, 7) && ui_svc_setting_get(UI_SET_UPDOWN_HOME) == 2);
 #if CONFIG_CRASH_REPORT
 	// The crash report's mode and target share theme, updown_home and accent (settings.h): each keeps the others

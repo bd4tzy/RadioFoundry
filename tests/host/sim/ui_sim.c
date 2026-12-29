@@ -363,6 +363,7 @@ const sim_geom_t *sim_geom_find(const char *name)
 	custom.inset = tail == 'i' ? (uint8_t)inset : 0;
 	custom.inset_tb = tail == 'i' ? (uint8_t)(n == 5 ? inset_tb : inset) : 0;
 	custom.aa = custom.bpp != 1 && w >= 220;	// as the gallery's classes
+	custom.big = custom.aa;				// ... a color class this wide is built with CONFIG_FONT_BIG
 	return &custom;
 }
 
@@ -3291,7 +3292,7 @@ void sim_reset(const sim_geom_t *g, sim_map_t map)
 	ui_svc_setting_set(UI_SET_LOW_BATTERY, 15);
 	ui_svc_setting_set(UI_SET_THEME, 0);
 	ui_svc_setting_set(UI_SET_ACCENT, 0);
-	ui_svc_setting_set(UI_SET_STRIP, 1);
+	ui_svc_setting_set(UI_SET_STRIP, 0);
 	ui_svc_setting_set(UI_SET_ALIAS_SHOW, 1);
 	ui_svc_setting_set(UI_SET_MESSAGE_TONE, 1);
 	ui_svc_setting_set(UI_SET_MSG_FORMAT, 255);

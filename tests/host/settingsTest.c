@@ -840,13 +840,13 @@ static void test_crash_bits(void)
 	settings_t s;
 	memset(&s, 0, sizeof s);
 	CHECK(settings_crash_mode(&s) == 0 && settings_crash_contact(&s) == 0);	// an older record: off, no target
-	s.accent = 5 | SETTINGS_ACCENT_PLAIN;
+	s.accent = 5 | SETTINGS_ACCENT_FILLED;
 	s.theme = 2;
 	s.updown_home = 1;
 	settings_set_crash_mode(&s, 2);
 	settings_set_crash_contact(&s, 1024);
 	CHECK(settings_crash_mode(&s) == 2 && settings_crash_contact(&s) == 1024);
-	CHECK((s.accent & (SETTINGS_ACCENT_COLOR | SETTINGS_ACCENT_PLAIN)) == (5 | SETTINGS_ACCENT_PLAIN));
+	CHECK((s.accent & (SETTINGS_ACCENT_COLOR | SETTINGS_ACCENT_FILLED)) == (5 | SETTINGS_ACCENT_FILLED));
 	CHECK(settings_theme(&s) == 2 && settings_updown_home(&s) == 1);
 	for (uint16_t n = 0; n <= 2047; n++) {
 		settings_set_crash_contact(&s, n);
@@ -858,7 +858,7 @@ static void test_crash_bits(void)
 		}
 	}
 	settings_set_crash_mode(&s, 1);
-	CHECK(settings_crash_mode(&s) == 1 && (s.accent & 0x0F) == (5 | SETTINGS_ACCENT_PLAIN) && !(s.accent & 0xC0));
+	CHECK(settings_crash_mode(&s) == 1 && (s.accent & 0x0F) == (5 | SETTINGS_ACCENT_FILLED) && !(s.accent & 0xC0));
 	CHECK(!(s.updown_home & 0x80));		// bit 7 stays free
 	s.theme = 0xFF;				// bits 0-1 have no out-of-range value: 3 is the night theme
 	CHECK(settings_theme(&s) == 3);

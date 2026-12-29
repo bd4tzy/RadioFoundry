@@ -3,7 +3,7 @@
 // The UI host simulator's command line (docs/spec/ui.md 7):
 //
 //   uiSim [--geom 160x120i5|160x128|128x64|240x320|WxH[iN|m]] [--map K|M|V|F|P] [--scale N] [--out FILE.png]
-//         [--script "ok 4 down ok expect:zone=1"]
+//         [--script "ok 2 down ok expect:zone=1"]
 //   uiSim --gallery DIR      every screen at every display class: DIR/<geom>/<screen>.png, plus the contact sheets
 //                            in DIR/sheets. A color page is drawn again in each highlight color UI_GALLERY_COLORS
 //                            names (space separated, sim_color_find: "red yellow light_blue"), as
@@ -47,10 +47,10 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "home_reply", "call:9991234,91,g" },
 	{ "home_fm", "down" },
 	{ "home_temporary", "down quick 1 2 up back" },
-	{ "home_vfo", "ok 4 up ok" },
-	{ "home_vfo_entry", "ok 4 up ok 4 4 6" },
-	{ "home_vfo_dmr", "ok 4 up ok quick 4 back" },
-	{ "home_large_text", "ok 7 2 down down down down down ok long:back" },
+	{ "home_vfo", "ok 2 up ok" },
+	{ "home_vfo_entry", "ok 2 up ok 4 4 6" },
+	{ "home_vfo_dmr", "ok 2 up ok quick 4 back" },
+	{ "home_large_text", "ok 8 2 down down down down down ok long:back" },
 	{ "home_monitor", "down mondown" },
 	{ "home_plain", "strip:off" },	// Settings > Display > Filled status bar off
 	{ "home_locked", "long:quick 5" },
@@ -74,14 +74,14 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "quick_fm", "down quick" },
 	{ "quick_fm_squelch", "down quick 2 up" },
 	{ "quick_cc_editor", "quick 3 7" },
-	{ "quick_vfo_fm", "ok 4 up ok quick" },
+	{ "quick_vfo_fm", "ok 2 up ok quick" },
 	{ "home_copy_to_vfo", "down quick 4" },
-	{ "quick_vfo_split", "ok 4 up ok quick 5 1 4 6 1" },
-	{ "home_vfo_split_dmr", "ok 4 up ok quick 4 6 up ok back wait:5000" },	// the TX frequency in the top row
-	{ "home_vfo_tx", "ok 4 up ok quick 5 up ok back pttdown" },	// FM: the TX frequency large, in red
-	{ "home_vfo_dmr_tx", "ok 4 up ok quick 4 6 up ok back pttdown" },	// the call screen's TX line
-	{ "quick_vfo_dmr", "ok 4 up ok quick 4" },
-	{ "quick_vfo_cc_editor", "ok 4 up ok quick 4 3 7" },
+	{ "quick_vfo_split", "ok 2 up ok quick 5 1 4 6 1" },
+	{ "home_vfo_split_dmr", "ok 2 up ok quick 4 6 up ok back wait:5000" },	// the TX frequency in the top row
+	{ "home_vfo_tx", "ok 2 up ok quick 5 up ok back pttdown" },	// FM: the TX frequency large, in red
+	{ "home_vfo_dmr_tx", "ok 2 up ok quick 4 6 up ok back pttdown" },	// the call screen's TX line
+	{ "quick_vfo_dmr", "ok 2 up ok quick 4" },
+	{ "quick_vfo_cc_editor", "ok 2 up ok quick 4 3 7" },
 	{ "find_name", "5 6 3" },
 	{ "find_number", "3 1 0 0" },
 	{ "find_channel", "1 2" },
@@ -97,93 +97,93 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "aprs_station_text", "aprs:heard ok up up" },
 	{ "aprs_station_evicted", "aprs:heard ok aprs:evict down" },
 	{ "hub", "ok" },
-	{ "contacts", "ok 1" },
-	{ "contacts_find", "ok 1 5 6" },
-	{ "contact_actions", "ok 1 5 6 ctx" },
-	{ "messages", "msg:9991234,Meet_at_the_north_lot msg:9995678,On_my_way wait:9000 ok 2" },
-	{ "messages_empty", "ok 2" },
-	{ "recent", "call:9991234,91,g call:9995678,3100,g call:9992222,0,p ok 3" },
-	{ "zones", "ok 4" },
-	{ "channels", "ok 5" },
-	{ "channel", "ok 5 ok" },
-	{ "channel_power", "ok 5 ok down down down down down ok enc+ enc+" },
-	{ "channel_changed", "ok 5 ok down down down down down ok enc+ enc+ ok down down down ok" },
-	{ "channel_rx_entry", "ok 5 ok down down down ok 4 4 6 0" },
-	{ "channel_name", "ok 5 ok ok 4 4 4 wait:1200 6 6" },
-	{ "channel_contact", "ok 5 ok down down down down down down down down down ok" },
-	{ "channel_discard", "ok 5 ok down down down down down ok enc+ ok back" },
+	{ "contacts", "ok 3" },
+	{ "contacts_find", "ok 3 5 6" },
+	{ "contact_actions", "ok 3 5 6 ctx" },
+	{ "messages", "msg:9991234,Meet_at_the_north_lot msg:9995678,On_my_way wait:9000 ok 5" },
+	{ "messages_empty", "ok 5" },
+	{ "recent", "call:9991234,91,g call:9995678,3100,g call:9992222,0,p ok 4" },
+	{ "zones", "ok 2" },
+	{ "channels", "ok 1" },
+	{ "channel", "ok 1 ok" },
+	{ "channel_power", "ok 1 ok down down down down down ok enc+ enc+" },
+	{ "channel_changed", "ok 1 ok down down down down down ok enc+ enc+ ok down down down ok" },
+	{ "channel_rx_entry", "ok 1 ok down down down ok 4 4 6 0" },
+	{ "channel_name", "ok 1 ok ok 4 4 4 wait:1200 6 6" },
+	{ "channel_contact", "ok 1 ok down down down down down down down down down ok" },
+	{ "channel_discard", "ok 1 ok down down down down down ok enc+ ok back" },
 	{ "codeplug_foreign", "foreign quick 2 long:ok" },	// a save over another firmware's codeplug asks first
-	{ "channel_new", "ok 5 up up up ok" },
-	{ "channel_tone_entry", "ok 5 up up ok down down down down down down down down ok 8 8 5" },
-	{ "channel_zones", "ok 5 ok up up up up ok" },
-	{ "zones_new", "ok 4 down down down" },
+	{ "channel_new", "ok 1 up up up ok" },
+	{ "channel_tone_entry", "ok 1 up up ok down down down down down down down down ok 8 8 5" },
+	{ "channel_zones", "ok 1 ok up up up up ok" },
+	{ "zones_new", "ok 2 down down down" },
 #if CONFIG_ZONE_SHARE
-	{ "channel_share", "ok 5 ok up up" },	// the channel editor's Share channel to...
+	{ "channel_share", "ok 1 ok up up" },	// the channel editor's Share channel to...
 #endif
-	{ "zone_channels", "ok 4 ctx" },
+	{ "zone_channels", "ok 2 ctx" },
 #if CONFIG_ZONE_EDIT
-	{ "zone_share_to", "ok 4 ctx down down ctx 5" },	// Channel actions' Share channel to...
-	{ "zone_share_to_id", "ok 4 ctx down down ctx 5 9 9 9 9 8 7 6" },	// a typed ID that isn't a contact
-	{ "zone_share_sending", "ok 4 ctx down down ctx 5 2 ok" },	// "Sending to ... via ..."
+	{ "zone_share_to", "ok 2 ctx down down ctx 5" },	// Channel actions' Share channel to...
+	{ "zone_share_to_id", "ok 2 ctx down down ctx 5 9 9 9 9 8 7 6" },	// a typed ID that isn't a contact
+	{ "zone_share_sending", "ok 2 ctx down down ctx 5 2 ok" },	// "Sending to ... via ..."
 #else
-	{ "zone_share", "ok 4 ctx down down ctx" },
-	{ "zone_share_to", "ok 4 ctx down down ctx 1" },
+	{ "zone_share", "ok 2 ctx down down ctx" },
+	{ "zone_share_to", "ok 2 ctx down down ctx 1" },
 #endif
 	{ "banner_zone_offer", "zoneoffer:9991234" },
 	{ "zone_offer", "zoneoffer:9991234 ctx" },
 	{ "zone_offer_preview", "zoneoffer:9991234 ctx 2" },
 	{ "zone_offer_ch", "zoneoffer:9991234,c ctx" },
-	{ "tools_zone_offer", "zoneoffer:9991234 back ok 6 down down down down down down down down down" },	// Tools > Zones/Chs Received
+	{ "tools_zone_offer", "zoneoffer:9991234 back ok 7 down down down down down down down down down" },	// Tools > Zones/Chs Received
 	{ "zone_offer_channel", "zoneoffer:9991234,c ctx 1" },
 	{ "zone_imported", "zoneoffer:9991234 ctx 1 wait:300" },
 #if CONFIG_ZONE_EDIT
 	// The zone editor (ui.md 2.2)
-	{ "zone_actions", "ok 4 ctx ctx" },
-	{ "zone_add", "ok 4 ctx 2 ok" },
-	{ "zone_options", "ok 4 ctx up up up up ok" },
+	{ "zone_actions", "ok 2 ctx ctx" },
+	{ "zone_add", "ok 2 ctx 2 ok" },
+	{ "zone_options", "ok 2 ctx up up up up ok" },
 #if CONFIG_ZONE_SHARE
-	{ "zone_delete", "ok 4 ctx up up up up ok 4" },	// after Share zone to...
+	{ "zone_delete", "ok 2 ctx up up up up ok 4" },	// after Share zone to...
 #else
-	{ "zone_delete", "ok 4 ctx up up up up ok 3" },
+	{ "zone_delete", "ok 2 ctx up up up up ok 3" },
 #endif
 #endif
-	{ "tools", "ok 6" },
+	{ "tools", "ok 7" },
 #if CONFIG_SATELLITE_TLE
-	{ "satellite_passes", "ok 6 9" },
-	{ "satellite", "ok 6 9 ok" },
-	{ "satellite_passes_predicting", "satpredict ok 6 9" },
-	{ "satellite_tle_text", "ok 6 9 ok ctx" },
+	{ "satellite_passes", "ok 7 9" },
+	{ "satellite", "ok 7 9 ok" },
+	{ "satellite_passes_predicting", "satpredict ok 7 9" },
+	{ "satellite_tle_text", "ok 7 9 ok ctx" },
 #endif
 	{ "home_gps_off", "gps:off" },		// the status strip's GPS dish: off (hollow)
 	{ "home_gps_search", "gps:search" },	// on, no fix (solid)
 	{ "home_gps_fix", "gps:fix" },		// with a fix (waves)
-	{ "position", "ok 6 2" },
-	{ "gps_sky", "ok 6 2 2" },
-	{ "gps_signal", "ok 6 2 3" },
-	{ "gps_grid", "ok 6 2 4" },
-	{ "hotspot_info", "ok 6 3" },
-	{ "diagnostics", "ok 6 7" },
-	{ "roaming", "ok 6 6 1 wait:4000" },
-	{ "settings", "ok 7" },
-	{ "settings_sound", "ok 7 1" },
-	{ "settings_sound_tones", "ok 7 1 down down down down down down" },	// the tones (radio-features.md)
-	{ "settings_display", "ok 7 2" },
-	{ "settings_editor", "ok 7 2 ok up" },
-	{ "settings_freq_trim", "trim ok 7 up ok up" },	// on a radio with a reference trim (radio-features.md 6.1)
-	{ "freq_trim", "trim ok 7 up ok up ok ctx 4 5 ok" },
-	{ "freq_trim_typing", "trim ok 7 up ok up ok 1 2" },
-	{ "settings_signaling", "ok 7 up up ok" },	// Settings > Signaling tones (radio-features.md 4.3)
-	{ "signaling_steps", "ok 7 up up ok down down down down down down ok" },
-	{ "signaling_step_edit", "ok 7 up up ok down down down down down down ok ok 1 5 7 0" },
-	{ "settings_advanced", "ok 7 up ok" },
-	{ "factory_reset", "ok 7 up ok down down down ok" },
-	{ "about", "ok 7 up ok ok" },
-	{ "crash_log", "crash:on ok 7 up ok down down down down ok" },
+	{ "position", "ok 7 2" },
+	{ "gps_sky", "ok 7 2 2" },
+	{ "gps_signal", "ok 7 2 3" },
+	{ "gps_grid", "ok 7 2 4" },
+	{ "hotspot_info", "ok 7 3" },
+	{ "diagnostics", "ok 7 7" },
+	{ "roaming", "ok 7 6 1 wait:4000" },
+	{ "settings", "ok 8" },
+	{ "settings_sound", "ok 8 1" },
+	{ "settings_sound_tones", "ok 8 1 down down down down down down" },	// the tones (radio-features.md)
+	{ "settings_display", "ok 8 2" },
+	{ "settings_editor", "ok 8 2 ok up" },
+	{ "settings_freq_trim", "trim ok 8 up ok up" },	// on a radio with a reference trim (radio-features.md 6.1)
+	{ "freq_trim", "trim ok 8 up ok up ok ctx 4 5 ok" },
+	{ "freq_trim_typing", "trim ok 8 up ok up ok 1 2" },
+	{ "settings_signaling", "ok 8 up up ok" },	// Settings > Signaling tones (radio-features.md 4.3)
+	{ "signaling_steps", "ok 8 up up ok down down down down down down ok" },
+	{ "signaling_step_edit", "ok 8 up up ok down down down down down down ok ok 1 5 7 0" },
+	{ "settings_advanced", "ok 8 up ok" },
+	{ "factory_reset", "ok 8 up ok down down down ok" },
+	{ "about", "ok 8 up ok ok" },
+	{ "crash_log", "crash:on ok 8 up ok down down down down ok" },
 	{ "crash_prompt", "crash:ask wait:2500" },
-	{ "crash_send_to", "crash:on ok 7 up ok down down down down ok 2" },
+	{ "crash_send_to", "crash:on ok 8 up ok down down down down ok 2" },
 	{ "talk_target_picker", "call:9991234,91,g tt" },
-	{ "talk_target_picker_vfo", "ok 4 up ok quick 4 tt" },
-	{ "scan_actions", "ok 6 1 ctx" },
+	{ "talk_target_picker_vfo", "ok 2 up ok quick 4 tt" },
+	{ "scan_actions", "ok 7 1 ctx" },
 #if CONFIG_DUAL_WATCH
 	// Dual watch (docs/ux/dual-watch.md): A = channel 3, B = channel 5 of the zone unless the script picks another
 	{ "dual_pick", "quick 7 ctx 3" },
@@ -201,7 +201,7 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "home_dual_vfo", "quick 7 ctx 1 vfokey ctx 1 wait:3000" },
 	{ "home_dual_vfo_entry", "quick 7 ctx 1 vfokey tune:a 1 4 6 5" },
 	{ "home_vfo_entry_large_text", "large:on vfokey 4 3 8" },
-	{ "home_dual_vfo_entry_large_text", "ok 7 2 down down down down down ok long:back quick 7 ctx 1 vfokey 1 4 6 5" },
+	{ "home_dual_vfo_entry_large_text", "ok 8 2 down down down down down ok long:back quick 7 ctx 1 vfokey 1 4 6 5" },
 	// A name that needs row 1 whole beside the PTT pill: the pill moves to row 3 where there is one
 	{ "home_dual_pill_row3", "quick 7 ctx 1 wait:3000" },
 	{ "home_dual_other_zone", "quick 7 ctx 1 zone+ ctx 1 wait:3000 tune:b fmrx" },
@@ -209,13 +209,13 @@ static const struct { const char *name, *script; } gallery[] = {
 	// The NAC, or the RAN and rate, where the other panes have a tone or slot
 	{ "home_dual_p25", "p25 chkind:5,p25,Club_P25 dlpos:5 quick 7 ctx 3 6 ok wait:3000" },
 	{ "home_dual_nxdn", "p25 nxdn chkind:5,nxdn,Club_NXDN chkind:6,p25,Hill_P25 dlpos:5 quick 7 ctx 3 6 ok wait:3000" },
-	{ "home_dual_large_text", "ok 7 2 down down down down down ok long:back quick 7 ctx 3 5 ok wait:3000 tune:b rx:9991234,91,g" },
+	{ "home_dual_large_text", "ok 8 2 down down down down down ok long:back quick 7 ctx 3 5 ok wait:3000 tune:b rx:9991234,91,g" },
 	// A radio with a receiver per channel: calls on both at once, the second one muted
 	{ "home_dual_two_rx", "receivers:2 quick 7 ctx 3 5 ok wait:3000 rxa:9991234,3100,g rxb:9997777,91,g wait:1000" },
 	// Talking on B while a call arrives on A
 	{ "home_dual_tx_b", "receivers:2 quick 7 ctx 3 5 ok wait:3000 ctx 1 wait:500 rxa:9991234,3100,g wait:1000 pttdown" },
-	{ "home_dual_two_rx_large_text", "ok 7 2 down down down down down ok long:back receivers:2 quick 7 ctx 3 5 ok wait:3000 rxa:9991234,3100,g rxb:9997777,91,g wait:1000" },
-	{ "home_dual_talk_back", "ok 7 3 down down down down down down ok long:back quick 7 ctx 3 5 ok wait:3000 tune:b call:9991234,91,g wait:4000" },
+	{ "home_dual_two_rx_large_text", "ok 8 2 down down down down down ok long:back receivers:2 quick 7 ctx 3 5 ok wait:3000 rxa:9991234,3100,g rxb:9997777,91,g wait:1000" },
+	{ "home_dual_talk_back", "ok 8 3 down down down down down down ok long:back quick 7 ctx 3 5 ok wait:3000 tune:b call:9991234,91,g wait:4000" },
 	{ "dual_actions", "quick 7 ctx 3 5 ok wait:3000 tune:b call:9991234,91,g tune:a call:9997777,3100,g wait:4000 ctx" },
 #endif
 	{ "emergency", "emergency:9991234" },
@@ -235,8 +235,8 @@ static const struct { const char *name, *script; } gallery[] = {
 	{ "volume_bar_ab_dual", "quick 7 ctx 3 5 ok wait:3000 knob:50 knobb:40 knob:75" },
 #endif
 #if CONFIG_DMR
-	{ "dmr_id", "ok 7 0 ok" },		// Settings > My radio
-	{ "dmr_id_entry", "ok 7 0 ok 3 1 0 9" },
+	{ "dmr_id", "ok 8 0 ok" },		// Settings > My radio
+	{ "dmr_id_entry", "ok 8 0 ok 3 1 0 9" },
 #endif
 	{ "volume_muted", "softvol volkey down down down down down down down down" },
 	{ "hotspot", "hotspot:on" },
@@ -246,27 +246,27 @@ static const struct { const char *name, *script; } gallery[] = {
 #define DOWN12 " down down down down down down down down down down down down"
 static const struct { const char *name, *script; } audit_extra[] = {
 	{ "hub", "ok" DOWN12 },
-	{ "tools", "ok 6" DOWN12 },
-	{ "settings", "ok 7" DOWN12 },
-	{ "settings_sound", "ok 7 1" DOWN12 },
-	{ "settings_display", "ok 7 2" DOWN12 },
-	{ "settings_talk", "ok 7 3" DOWN12 },
-	{ "settings_privacy", "ok 7 4" DOWN12 },
-	{ "settings_privacy_16", "ok 7 4 ok ok" },	// the 16-bit key type: its long name beside the row's label
-	{ "settings_location", "ok 7 5" DOWN12 },
-	{ "settings_connections", "ok 7 6" DOWN12 },
-	{ "settings_power", "ok 7 7" DOWN12 },
-	{ "settings_keys", "ok 7 8" DOWN12 },
-	{ "settings_my_radio", "ok 7 0" DOWN12 },
-	{ "settings_signaling", "ok 7 up up ok" DOWN12 },
-	{ "settings_advanced", "ok 7 up ok" DOWN12 },
-	{ "about_scrolled", "ok 7 up ok ok" DOWN12 DOWN12 },
-	{ "codeplug", "ok 7 up ok down ok" },
-	{ "battery", "ok 6 9" },
-	{ "my_radio", "ok 7 0 ok" },
+	{ "tools", "ok 7" DOWN12 },
+	{ "settings", "ok 8" DOWN12 },
+	{ "settings_sound", "ok 8 1" DOWN12 },
+	{ "settings_display", "ok 8 2" DOWN12 },
+	{ "settings_talk", "ok 8 3" DOWN12 },
+	{ "settings_privacy", "ok 8 4" DOWN12 },
+	{ "settings_privacy_16", "ok 8 4 ok ok" },	// the 16-bit key type: its long name beside the row's label
+	{ "settings_location", "ok 8 5" DOWN12 },
+	{ "settings_connections", "ok 8 6" DOWN12 },
+	{ "settings_power", "ok 8 7" DOWN12 },
+	{ "settings_keys", "ok 8 8" DOWN12 },
+	{ "settings_my_radio", "ok 8 0" DOWN12 },
+	{ "settings_signaling", "ok 8 up up ok" DOWN12 },
+	{ "settings_advanced", "ok 8 up ok" DOWN12 },
+	{ "about_scrolled", "ok 8 up ok ok" DOWN12 DOWN12 },
+	{ "codeplug", "ok 8 up ok down ok" },
+	{ "battery", "ok 7 9" },
+	{ "my_radio", "ok 8 0 ok" },
 	{ "caller_actions", "call:9991234,91,g wait:11000 ctx" DOWN12 },
-	{ "contact_actions", "ok 1 5 6 ctx" DOWN12 },
-	{ "recent", "call:9991234,91,g call:9995678,3100,g call:9992222,0,p ok 3" DOWN12 },
+	{ "contact_actions", "ok 3 5 6 ctx" DOWN12 },
+	{ "recent", "call:9991234,91,g call:9995678,3100,g call:9992222,0,p ok 4" DOWN12 },
 	{ "quick_dmr_all", "quick" DOWN12 },
 	{ "quick_fm_all", "down quick" DOWN12 },
 	{ "picker", "call:9991234,91,g tt" DOWN12 },
@@ -282,7 +282,7 @@ static const struct { const char *name, *script; } worst_screens[] = {
 	{ "w_reply", "call:9999999,16776415,g" },
 	{ "w_lastheard", "call:9999999,16776415,g wait:11000" },
 	{ "w_lastheard_unknown", "call:9991999,16776414,g wait:11000" },
-	{ "w_status_marks", "msg:9999999," LONG_MSG " msg:9998765,OK wait:9000 quick 5 6 back ok 6 1 power:3 "
+	{ "w_status_marks", "msg:9999999," LONG_MSG " msg:9998765,OK wait:9000 quick 5 6 back ok 7 1 power:3 "
 		"battery:5 long:quick" },
 	{ "w_fm_marks", "down quick 5 7 1 back battery:100" },
 	{ "w_tx", "power:3 pttdown" },
@@ -290,57 +290,57 @@ static const struct { const char *name, *script; } worst_screens[] = {
 	{ "w_banner_message", "msg:9999999," LONG_MSG },
 	{ "w_banner_unknown", "msg:9991999," LONG_MSG },
 	{ "w_message_view", "msg:9999999," LONG_MSG " ctx" },
-	{ "w_messages", "msg:9999999," LONG_MSG " msg:9991999,On_my_way wait:9000 ok 2" },
+	{ "w_messages", "msg:9999999," LONG_MSG " msg:9991999,On_my_way wait:9000 ok 5" },
 	{ "w_banner_alert", "alert:9999999" },
 	{ "w_banner_check", "call:9999999,16776415,g wait:11000 ctx 4 wait:1000" },
 	{ "w_caller_actions", "call:9999999,16776415,g wait:11000 ctx" },
 	{ "w_compose", "call:9999999,16776415,g wait:11000 ctx 3" },
-	{ "w_recent", "call:9999999,16776415,g call:9998765,9100091,g call:9991999,0,p call:9992999,16776414,g ok 3" },
+	{ "w_recent", "call:9999999,16776415,g call:9998765,9100091,g call:9991999,0,p call:9992999,16776414,g ok 4" },
 	{ "w_picker", "call:9999999,16776415,g tt" },
-	{ "w_contacts", "ok 1" },
-	{ "w_contact_actions", "ok 1 ctx" },
+	{ "w_contacts", "ok 3" },
+	{ "w_contact_actions", "ok 3 ctx" },
 	{ "w_find", "2 7" },
 	{ "w_find_number", "1 6 7 7 6 4 1 5" },
-	{ "w_channels", "ok 4" },
-	{ "w_zone", "ok 4 ctx" },
-	{ "w_zone_end", "ok 4 ctx up" },
+	{ "w_channels", "ok 1" },
+	{ "w_zone", "ok 2 ctx" },
+	{ "w_zone_end", "ok 2 ctx up" },
 #if CONFIG_ZONE_EDIT
-	{ "w_zone_actions", "ok 4 ctx ctx" },
-	{ "w_zone_delete", "ok 4 ctx up up up up ok 3" },
+	{ "w_zone_actions", "ok 2 ctx ctx" },
+	{ "w_zone_delete", "ok 2 ctx up up up up ok 3" },
 #endif
 	{ "w_quick", "quick" },
 	{ "w_quick_fm", "down quick" },
 	{ "w_quick_cc", "quick 3 1 5" },
 	{ "w_emergency", "emergency:9999999" },
 	{ "w_emergency_unknown", "emergency:9991999" },
-	{ "w_vfo", "ok 4 up ok 4 4 6 0 0 6 2 5 ok" },
-	{ "w_vfo_entry", "ok 4 up ok 4 4 6 0 0 6 2" },
+	{ "w_vfo", "ok 2 up ok 4 4 6 0 0 6 2 5 ok" },
+	{ "w_vfo_entry", "ok 2 up ok 4 4 6 0 0 6 2" },
 	{ "w_temporary", "quick 1 2 3 1 5 ok back" },
-	{ "w_scan", "ok 6 1" },
+	{ "w_scan", "ok 7 1" },
 	{ "w_lock_toast", "long:quick 5" },
-	{ "w_large", "ok 7 2 down down down down down ok long:back" },
-	{ "w_large_fm", "ok 7 2 down down down down down ok long:back down" },
+	{ "w_large", "ok 8 2 down down down down down ok long:back" },
+	{ "w_large_fm", "ok 8 2 down down down down down ok long:back down" },
 	{ "w_off_banner", "offfailed" },
 	{ "w_low_battery", "battery:5" },
-	{ "w_hub_unread", "msg:9999999,OK msg:9998765,OK wait:9000 ok 6 1 ok" },
-	{ "w_roaming", "ok 6 6 1 wait:4000" },
-	{ "w_aprs", "ok 6 8" },
-	{ "w_aprs_nocall", "aprs:nocall ok 6 8" },
-	{ "w_fixed_position", "ok 7 5 down down ok 1 3 3 7 4 9 0 ok 2 8 4 3 8 8 0 down ok wait:3000" },
-	{ "w_fixed_position_edit", "ok 7 5 down down ok 1 3 3 7" },
-	{ "w_aprs_heard", "ok 6 8 up ok" },
-	{ "w_aprs_station", "wait:600000 ok 6 8 up ok ok" },
-	{ "w_aprs_station_text", "ok 6 8 up ok ok up up" },
-	{ "w_aprs_station_evicted", "ok 6 8 up ok ok aprs:evict down" },
-	{ "w_usb", "ok 6 4" },
-	{ "w_sfr", "ok 6 5" },
-	{ "w_satellite", "ok 6 9" },
-	{ "w_my_radio", "ok 7 0 ok" },
-	{ "w_codeplug", "ok 7 up ok down ok" },
-	{ "w_settings_number", "ok 7 3 ok up" },
-	{ "w_freq_trim", "trim ok 7 up ok up ok ctx 1 0 0 ok" },
-	{ "w_settings_privacy", "ok 7 4 ok ok down ok up" },
-	{ "w_settings_range", "ok 7 7 down down ok 9 9 ok" },
+	{ "w_hub_unread", "msg:9999999,OK msg:9998765,OK wait:9000 ok 7 1 ok" },
+	{ "w_roaming", "ok 7 6 1 wait:4000" },
+	{ "w_aprs", "ok 7 8" },
+	{ "w_aprs_nocall", "aprs:nocall ok 7 8" },
+	{ "w_fixed_position", "ok 8 5 down down ok 1 3 3 7 4 9 0 ok 2 8 4 3 8 8 0 down ok wait:3000" },
+	{ "w_fixed_position_edit", "ok 8 5 down down ok 1 3 3 7" },
+	{ "w_aprs_heard", "ok 7 8 up ok" },
+	{ "w_aprs_station", "wait:600000 ok 7 8 up ok ok" },
+	{ "w_aprs_station_text", "ok 7 8 up ok ok up up" },
+	{ "w_aprs_station_evicted", "ok 7 8 up ok ok aprs:evict down" },
+	{ "w_usb", "ok 7 4" },
+	{ "w_sfr", "ok 7 5" },
+	{ "w_satellite", "ok 7 9" },
+	{ "w_my_radio", "ok 8 0 ok" },
+	{ "w_codeplug", "ok 8 up ok down ok" },
+	{ "w_settings_number", "ok 8 3 ok up" },
+	{ "w_freq_trim", "trim ok 8 up ok up ok ctx 1 0 0 ok" },
+	{ "w_settings_privacy", "ok 8 4 ok ok down ok up" },
+	{ "w_settings_range", "ok 8 7 down down ok 9 9 ok" },
 	{ "w_hotspot", "hotspot:on" },
 	{ "w_hotspot_tx", "hotspot:on pttdown" },
 };

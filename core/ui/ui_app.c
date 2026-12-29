@@ -2109,6 +2109,7 @@ static void list_draw(const ui_scr_def_t *d)
 	l.empty = tr(d->empty);
 	l.hint = (d->flags & SF_HINT_FN) ? d->hint_fn() : tr(d->hint);
 	l.body = d->body != NULL ? d->body() : NULL;
+	l.cards = (d->flags & SF_CARDS) != 0;
 	if ((d->flags & SF_FILTER) && filter_keys[0]) {
 		sbuf_t b;
 		sb_init(&b, header, sizeof header);
@@ -2624,6 +2625,32 @@ static void use_tick(const radio_view_t *v)
 		power_off_due = true;
 }
 
+#if CONFIG_UI_COLOR
+// Home's signal history (concept C): a sample every 400 ms, the oldest shifted out, while the one receiver is not on
+// dual watch (the panes keep their own histories)
+static void home_hist_tick(const radio_view_t *v)
+{
+#if CONFIG_DUAL_WATCH
+	if (ui_st.dual.on)
+		return;
+#endif
+	if (now - ui_st.home_hist_ms < 400u)
+		return;
+	ui_st.home_hist_ms = now;
+	uint8_t lv = 0;
+	bool hears = v->state == RS_RX || (v->state == RS_IDLE && v->monitor && v->ch.mode == RADIO_MODE_FM && !v->rx_off_band);
+	if (hears && v->rssi_dbm < 0 && v->rssi_dbm >= -125) {
+		int x = ((int)v->rssi_dbm + 125) * 100 / 65;
+		lv = (uint8_t)(x < 0 ? 0 : x > 100 ? 100 : x);
+	}
+	uint8_t old = ui_st.home_hist[0];
+	memmove(ui_st.home_hist, ui_st.home_hist + 1, sizeof ui_st.home_hist - 1);
+	ui_st.home_hist[11] = lv;
+	if (old != lv)
+		dirty = true;
+}
+#endif
+
 // Low battery warning (Settings > Power saving): a banner when the battery falls to the level, again every 5 min while
 // it stays there, with the low battery tone unless the radio core's own voltage warning has sounded (view.battery)
 static void battery_tick(const radio_view_t *v)
@@ -2796,6 +2823,9 @@ __attribute__((noinline)) bool ui_app_tick(const radio_view_t *v, uint32_t now_m
 	ui_app_set_view(v);
 	now = now_ms;
 	ui_st.now_ms = now_ms;
+#if CONFIG_UI_COLOR
+	home_hist_tick(v);
+#endif
 	knob_tick(v);
 	ui_svc_poll();
 	ui_svc_keys_poll();
