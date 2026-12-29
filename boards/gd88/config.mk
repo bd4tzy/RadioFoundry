@@ -9,6 +9,10 @@ CONFIG_DMR ?= y
 # Chinese channel names: the 16x16 CJK face and UTF-8 text (CONFIG_CJK_FACE) without the Chinese catalog
 # (CONFIG_LANG_ZH), whose zh.po strings the app region has no room for beside the face
 CONFIG_CJK_FACE ?= y
+# The face itself in the free program flash above the codec slot (board.mk CJK_FACE_FLASH_ADDR), not in the app
+# region: it saves the app about 27 KB. The blob is written once with the stub (board.toml [flash.stub] cjk,
+# stub/stubtool.py --write-cjk); a radio without it draws boxes for Chinese, the same as a build without the face
+CONFIG_CJK_FACE_FLASH ?= y
 # Not written yet (the list below)
 # The split-duplex roles need a continuous base-station outbound that the per-burst TX path (B keys the PA per
 # burst) doesn't have

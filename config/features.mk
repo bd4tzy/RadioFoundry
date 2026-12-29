@@ -190,6 +190,11 @@ CONFIG_LANG_ZH ?= n
 # (core/ui/gfx.c, core/ui/cjk_font_data.c). An internal switch a board turns on where the app region has room for the
 # face but not the catalog's strings
 CONFIG_CJK_FACE ?= n
+# The face in program flash outside the app image, at the address and within the size the board's board.mk gives
+# (CJK_FACE_FLASH_ADDR, CJK_FACE_FLASH_SIZE): the app reads it where it runs, and the generated table
+# core/ui/cjk_font_data.c is left out of the app image (tools/cjkblob.py writes the blob, written into the radio's
+# flash once). Saves the app copy of the face. Needs CONFIG_LANG_ZH or CONFIG_CJK_FACE; an internal switch
+CONFIG_CJK_FACE_FLASH ?= n
 # the language the radio starts in, until the user picks one in Settings > Display > Language: one switch per language,
 # at most one on (with more, the first listed wins), off = English. Needs that language's switch. No flash cost
 CONFIG_LANG_DEFAULT_ES ?= n
@@ -432,6 +437,7 @@ $(if $(and $(call feature_on,LANG_DEFAULT_IT),$(if $(call feature_on,LANG_IT),,x
 $(if $(and $(call feature_on,LANG_DEFAULT_FR),$(if $(call feature_on,LANG_FR),,x)),$(error CONFIG_LANG_DEFAULT_FR=y needs CONFIG_LANG_FR=y))
 $(if $(and $(call feature_on,LANG_DEFAULT_PT),$(if $(call feature_on,LANG_PT),,x)),$(error CONFIG_LANG_DEFAULT_PT=y needs CONFIG_LANG_PT=y))
 $(if $(and $(call feature_on,LANG_DEFAULT_ZH),$(if $(call feature_on,LANG_ZH),,x)),$(error CONFIG_LANG_DEFAULT_ZH=y needs CONFIG_LANG_ZH=y))
+$(if $(and $(call feature_on,CJK_FACE_FLASH),$(if $(strip $(call feature_on,LANG_ZH)$(call feature_on,CJK_FACE)),,x)),$(error CONFIG_CJK_FACE_FLASH=y needs CONFIG_LANG_ZH=y or CONFIG_CJK_FACE=y))
 $(if $(and $(call feature_on,DMR_AES),$(if $(call feature_on,DMR_PRIVACY),,x)),$(error CONFIG_DMR_AES=y needs CONFIG_DMR_PRIVACY=y))
 $(foreach f,DMR_TRUNK_TX,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR_TRUNK),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR_TRUNK=y)))
 $(foreach f,DMR_TRUNK_SUPL DMR_TRUNK_GW,$(if $(and $(call feature_on,$(f)),$(if $(call feature_on,DMR_TRUNK_TX),,x)),$(error CONFIG_$(f)=y needs CONFIG_DMR_TRUNK_TX=y)))
@@ -656,4 +662,4 @@ CONFIG_DMR_DATA_CORE := $(if $(strip $(foreach f,DMR_SMS DMR_ARS DMR_LRRP DMR_SI
 # Derived: the position service (core/position) is built for the GPS and for everything that reports our position
 CONFIG_POSITION := $(if $(strip $(foreach f,GPS APRS DMR_LRRP DMR_GPS YSF,$(call feature_on,$(f)))),y,n)
 
-FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK CJK_FACE,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))
+FEATURE_DEFS := $(foreach f,$(FEATURES) DMR_TALKER_ALIAS DMR_SIGNALING BATTERY_SAVE CRASH_REPORT AUDIO_PROBE AIR_RAW BACKLIGHT_TEST DMR_DATA_CORE POSITION AIR IMBE MBE SYNTH_LOCK CJK_FACE CJK_FACE_FLASH,-DCONFIG_$(f)=$(if $(call feature_on,$(f)),1,0))

@@ -223,6 +223,11 @@ APP_SRC := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.c)))
 APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
 # A board's steps in its BL2 (boot/stage_board.h) build into the stage only
 APP_SRC := $(filter-out $(BOOT_BOARD_SRC),$(APP_SRC))
+# The CJK face in program flash outside the app image (CONFIG_CJK_FACE_FLASH): the generated table is not linked; the
+# app reads the blob at the board's CJK_FACE_FLASH_ADDR (core/ui/cjk_font.c, tools/cjkblob.py)
+ifeq ($(CONFIG_CJK_FACE_FLASH),y)
+APP_SRC := $(filter-out core/ui/cjk_font_data.c,$(APP_SRC))
+endif
 ifeq ($(CONFIG_FOTA),y)
 APP_SRC := $(filter-out core/fota/fota_stage.c,$(APP_SRC))
 # Another key list than the project's (tools/fota/fota_sign.py pubkey)
@@ -544,6 +549,20 @@ $(STACK_CHECK_STAMP): $(TARGET).elf $(STACK_CHECK_DEPS)
 codec: $(TARGET).bin $(if $(BOOT_STAGE),$(TARGET)_install.bin)
 	@python3 tools/codec_auto.py --board $(BOARD) --image $(if $(BOOT_STAGE),$(TARGET)_install.bin,$(TARGET).bin) \
 		$(if $(BOOT_STAGE),-o $(TARGET)_codec.bin)
+
+# The CJK face in program flash outside the app image (CONFIG_CJK_FACE_FLASH): tools/cjkblob.py packs the generated
+# table into the blob the radio is written once, at the board's CJK_FACE_FLASH_ADDR (board.toml [flash.stub] cjk,
+# stub/stubtool.py --write-cjk). An app built so without the blob draws boxes for Chinese
+ifeq ($(CONFIG_CJK_FACE_FLASH),y)
+ifeq ($(strip $(CJK_FACE_FLASH_ADDR)$(CJK_FACE_FLASH_SIZE)),)
+$(error CONFIG_CJK_FACE_FLASH=y needs CJK_FACE_FLASH_ADDR and CJK_FACE_FLASH_SIZE in the board's board.mk)
+endif
+CJK_BLOB := $(BUILD)/rfoundry_$(BOARD)_cjk.bin
+all: $(CJK_BLOB)
+$(CJK_BLOB): core/ui/cjk_font_data.c tools/cjkblob.py
+	@mkdir -p $(dir $@)
+	python3 tools/cjkblob.py --source $< --output $@ --addr $(CJK_FACE_FLASH_ADDR) --size $(CJK_FACE_FLASH_SIZE)
+endif
 
 # The switches this radio could have that the build left off (neither BOARD_UNSUPPORTED nor BOARD_NOT_WRITTEN): the
 # VERSION off= (either listener), so an installer updating the radio knows its exact build (features= names only some). A

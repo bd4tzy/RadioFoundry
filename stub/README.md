@@ -164,6 +164,19 @@ stubtool.py PORT --board gd88 --write-app build/gd88/rfoundry_gd88_install.bin -
 stubtool.py PORT --board gd88b --write-app build/gd88b/rfoundry_gd88b_install.bin --boot reset  # B, A running RadioFoundry
 ```
 
+A GD-88 build with `CONFIG_CJK_FACE_FLASH` keeps the Chinese glyph face out of the app image. The build packs it into
+`build/gd88/rfoundry_gd88_cjk.bin`, and the radio reads it at 0x03101000, in the `board.toml` `[flash.stub] cjk` region.
+Write it once (and again after a change to the table) from a running RadioFoundry or the loader:
+
+```sh
+stubtool.py PORT --rfoundry-enter --write-cjk build/gd88/rfoundry_gd88_cjk.bin
+```
+
+`--write-cjk` refuses a file whose header does not check out, refuses a region that overlaps the application, the codec
+slot or a protected area, and does not overwrite a sector whose first bytes are neither blank nor a `CJKF` header. It
+writes changed 4 KB sectors whole and verifies each one. A radio without the blob draws boxes for Chinese and otherwise
+works; the install image does not carry the blob.
+
 ### The BL2
 
 On the DB25-D and the GD-88, 0xC000 holds RadioFoundry's BL2 and the application starts at 0xD000. `--write-app` writes the

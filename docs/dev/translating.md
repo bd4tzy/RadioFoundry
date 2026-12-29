@@ -172,7 +172,7 @@ above: one catalog, one switch, the same checks.
 |---|---|
 | The catalog | `tools/i18n.py --new zh 中文 Chinese` writes it with an `X-Glyphs: utf8` header and an `X-Language-Name-Latin` one. A catalog with that header holds UTF-8: ASCII, `font.h`'s glyphs, and characters the CJK face has. Two-byte characters (Latin-1 letters with an accent) are not allowed: the text layer decodes only three-byte sequences, so that Latin-1 names, messages and the Spanish catalog keep working in a build with the CJK face. `--check` lists every character it rejects or the face lacks |
 | The list | A build without the CJK face (`CONFIG_LANG_ZH` off) still lists the language, dimmed: it shows `X-Language-Name-Latin` ("Chinese"), because the Latin font would draw the UTF-8 name as boxes |
-| The face | `tools/cjkfont.py` rasterizes every character the catalogs use plus a reviewed list of Chinese province, prefecture-level city and common repeater words (`tools/cjk_names_zh.txt`) into a 16x16 one-bit glyph and writes the table the firmware links. The current table has 803 characters and is about 27 KB; with the text, Chinese costs about 44 KB. Channel names that use a character outside this list draw a box. Run it whenever a translation or the names list adds a character (`--check` fails until it does) and commit both |
+| The face | `tools/cjkfont.py` rasterizes every character the catalogs use plus a reviewed list of Chinese province, prefecture-level city and common repeater words (`tools/cjk_names_zh.txt`) into a 16x16 one-bit glyph and writes the table. The current table has 809 characters and is 27,506 bytes; with the text, Chinese costs about 44 KB. A board may keep the table in its program flash outside the app image instead (`CONFIG_CJK_FACE_FLASH`, below). Channel names that use a character outside this list draw a box. Run it whenever a translation or the names list adds a character (`--check` fails until it does) and commit both |
 | The font | One whose license allows embedding bitmaps: an SIL OFL font such as Noto Sans CJK SC or Source Han Sans. The generated file carries the font's copyright, its full OFL text and the font file's SHA-256, because that data is under the font's license, not MIT (see the header of `core/ui/cjk_font_data.c`). Do not use a vendor font that forbids it |
 | Size | A CJK character is 16 px wide and 16 tall, the height of the 8x16 font: 8 characters a line on a 128 px screen, 10 on a 160 px one, 15 on a 240 px one. **A line must be at least 16 px high.** A 240 px color radio draws its words in 8x16 (a CJK build moves its text pages up to that font too) and shows Chinese everywhere; the 160 px class draws them in 6x12 and moves lists, labels, the strip, the hints and the text pages up to the 8x16 font while the language in use is wide, so its lines and rows get taller (`ui_layout_init`, [ui.md 2.5](../spec/ui.md#25-languages)). A 128x64 panel has no room for 16 px lines: it lists `LANG_ZH` and `LANG_DEFAULT_ZH` in `BOARD_UNSUPPORTED`, and CI's maximal build and the flasher leave the language out there. Flash is the other limit: the face and the catalog add about 44 KB, so compare that with the board's app region (`boards/<radio>/memory.ld`) and [the feature matrix](../feature-matrix.md#whole-images). A board without room leaves `CONFIG_LANG_ZH` off in its `config.mk`; the language packs otherwise build side by side |
 | Cutting | A string too long for its space is cut at the end, whole characters only (`gfx_text_fit_end` for a line that keeps its start, `gfx_text_fit` for a middle cut), because Chinese has no spaces to cut at a middle. A line wraps after any CJK character (`wrap_line`); Latin words inside it still wrap at their spaces |
@@ -194,6 +194,20 @@ python3 tools/cjkfont.py --font /path/to/NotoSansSC-VF.ttf --weight 500 \
 with `#` are comments. The header records the font file's SHA-256: a different hash means a different font file, so
 say which one you used in the pull request. `--weight` picks a variable font's axis. A different Pillow can render
 slightly different bytes; commit the table it wrote.
+
+#### The face in program flash
+
+`CONFIG_CJK_FACE_FLASH` keeps the table out of the app image: the build packs it with `tools/cjkblob.py` into
+`build/<board>/rfoundry_<board>_cjk.bin` (a 32-byte little-endian header, the code points, the glyphs) and the app
+reads it at the board's `CJK_FACE_FLASH_ADDR` instead of linking `core/ui/cjk_font_data.c`. The GD-88 saves its app
+region about 27.5 KB this way, which is what lets its Chinese build leave out Spanish.
+
+The blob lives in flash outside the app region, so flashing an install image does not write it: write it once with
+`stub/stubtool.py --rfoundry-enter --write-cjk build/gd88/rfoundry_gd88_cjk.bin`, into the region the board's
+`board.toml` lists as `[flash.stub] cjk`. The stub refuses a blob whose header does not check out and verifies every
+sector it writes. A radio without the blob, or with a damaged one, draws a box for every Chinese character, the same
+as a build without the face; the radio keeps working. Rebuilding the table changes the blob: write it again. A build
+with the table in the app image (`CONFIG_CJK_FACE_FLASH` off) needs no blob.
 
 ### When the source changes
 

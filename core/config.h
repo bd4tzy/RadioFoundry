@@ -222,6 +222,17 @@
 #ifndef CONFIG_CJK_FACE
 #define CONFIG_CJK_FACE			0
 #endif
+// The face in program flash outside the app image (core/ui/cjk_font.c): the blob tools/cjkblob.py packs at
+// CJK_FACE_FLASH_ADDR, within CJK_FACE_FLASH_SIZE (both from the board's board.mk). Needs CJK text to read it
+#ifndef CONFIG_CJK_FACE_FLASH
+#define CONFIG_CJK_FACE_FLASH		0
+#endif
+#if CONFIG_CJK_FACE_FLASH && !(CONFIG_LANG_ZH || CONFIG_CJK_FACE)
+#error "CONFIG_CJK_FACE_FLASH needs CONFIG_LANG_ZH or CONFIG_CJK_FACE"
+#endif
+#if CONFIG_CJK_FACE_FLASH && (!defined(CJK_FACE_FLASH_ADDR) || !defined(CJK_FACE_FLASH_SIZE))
+#error "CONFIG_CJK_FACE_FLASH needs CJK_FACE_FLASH_ADDR and CJK_FACE_FLASH_SIZE (board.mk)"
+#endif
 #define CONFIG_CJK_TEXT			(CONFIG_LANG_ZH || CONFIG_CJK_FACE)
 #define CONFIG_LANG_ANY			(CONFIG_LANG_ES || CONFIG_LANG_IT || CONFIG_LANG_FR || CONFIG_LANG_PT || CONFIG_LANG_ZH)
 // The language the radio starts in until the user picks one (CONFIG_LANG_DEFAULT_<CODE>, needs its CONFIG_LANG_<CODE>):

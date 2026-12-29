@@ -5574,7 +5574,11 @@
      "progmem": 2088960,
      "nand": 2621440,
      "magic": "TUNE"
-    }
+    },
+    "cjk": [
+     1052672,
+     1085440
+    ]
    },
    "variants": {},
    "anytone_models": {},

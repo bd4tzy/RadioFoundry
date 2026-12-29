@@ -310,6 +310,9 @@ BOARD_SCHEMA = {
                       # stubtool --write-test erases and programs; it must not overlap stored or protected data
                       "write_test": _opt(int),
                       "write_test_size": _opt(int),
+                      # program flash [start, end) of the CJK face a build keeps outside the app image
+                      # (CONFIG_CJK_FACE_FLASH): stubtool --write-cjk writes the blob there, whole sectors only
+                      "cjk": _opt({"start": _req(int), "end": _req(int)}),
                       # where the factory calibration is, for a backup: in a data flash, the 4 KB page of the stock
                       # codeplug area [0, area) whose last byte is page_id; on a radio whose data memory is a NAND,
                       # the 4 KB sectors of the program flash (progmem) and the NAND (nand) that each hold a copy
@@ -962,6 +965,8 @@ class Board:
                 out["calibration"] = s["calibration"]
             if "write_test" in s:		# start and end: the length defaults to 16 KB
                 out["write_test"] = [s["write_test"], s["write_test"] + s.get("write_test_size", STUB_WRITE_TEST)]
+            if "cjk" in s:			# the CJK face outside the app image (stubtool --write-cjk)
+                out["cjk"] = [s["cjk"]["start"], s["cjk"]["end"]]
         for k in ("uart", "bridge"):
             if k in s:
                 out[k] = s[k]
@@ -1638,6 +1643,25 @@ def check(root=ROOT):
                                                    [p for p in b.protect if p["mem"] == "data"], b.write_floor,
                                                    stub.get("write_test_size", STUB_WRITE_TEST)):
                         bad("flash.stub write_test 0x%X: %s" % (wt, why))
+                cjk = stub.get("cjk")
+                if cjk is not None:
+                    size, step = b.memories()["progmem"]
+                    lo, hi = cjk["start"], cjk["end"]
+                    bounds = (lambda a: a % step == 0) if isinstance(step, int) else (lambda a: a in step or a == size)
+                    if not 0 < lo < hi <= size:
+                        bad("flash.stub cjk 0x%X-0x%X is outside the program flash (0x%X bytes)" % (lo, hi, size))
+                    elif not (bounds(lo) and bounds(hi)):
+                        bad("flash.stub cjk 0x%X-0x%X is not on the program flash's erase boundaries" % (lo, hi))
+                    else:
+                        base = b.platform.data["flash_base"]
+                        for a, z, what in ([(b.app_base - base, b.app_region[1] - base, "the application")]
+                                           + ([(b.codec_slot[0] - base, b.codec_slot[1] - base, "the codec slot")]
+                                              if b.codec_slot else [])):
+                            if lo < z and a < hi:
+                                bad("flash.stub cjk 0x%X-0x%X overlaps %s (0x%X-0x%X)" % (lo, hi, what, a, z))
+                        for p in b.protect:
+                            if p["mem"] == "progmem" and lo < p["end"] and p["start"] < hi:
+                                bad("flash.stub cjk 0x%X-0x%X overlaps the protected %s" % (lo, hi, p["what"]))
                 cal = stub.get("calibration")
                 if cal is not None and set(cal) not in ({"area", "page_id"}, {"data"}, {"progmem", "nand", "magic"}):
                     bad("flash.stub calibration is {area, page_id} or {data} (a data flash) or {progmem, nand, magic} (a NAND)")

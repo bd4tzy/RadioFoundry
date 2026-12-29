@@ -17,8 +17,9 @@ stub/USER-GUIDE.md in the RadioFoundry repository.
     stubtool.py --self-test                                     against a simulated radio, no hardware
 
 Radio OFF, cable in, run the script, then switch the radio ON within --wait seconds (or --rfoundry-enter with the radio running RadioFoundry).
-Reads never write. Only --write-app (the application area from 0xC000, never the bootloader) and --write-test (reserved
-test sectors: the program flash's, and the data flash's the board names in board.toml [flash.stub] write_test) write flash. The monitor the script loads into the radio's RAM is embedded below (source: the stub's own repository folder), so this file
+Reads never write. Only --write-app (the application area from 0xC000, never the bootloader), --write-cjk (the region a
+board reserves for the CJK face outside the app image, [flash.stub] cjk) and --write-test (reserved test sectors: the
+program flash's, and the data flash's the board names in board.toml [flash.stub] write_test) write flash. The monitor the script loads into the radio's RAM is embedded below (source: the stub's own repository folder), so this file
 needs only Python 3 and pyserial.
 """
 import argparse
@@ -29,6 +30,7 @@ import io
 import os
 import random
 import re
+import struct
 import sys
 import time
 import types
@@ -454,6 +456,37 @@ ROM_FLAG = b"thd\x0c"                    # the boot ROM's flag at flash 0, follo
 # The first word of RadioFoundry's BL2 (boot/README.md), at APP_START on a radio that has one (the DB25-D, the GD-88). Its
 # application is linked for 0x0300D000, so the image written at APP_START is the install image, which starts with it
 STAGE_MAGIC = bytes.fromhex("2c1101c0")
+# The CJK face blob tools/cjkblob.py packs, for a build that keeps it outside the app image (CONFIG_CJK_FACE_FLASH),
+# written into the board's [flash.stub] cjk region. Its header is the firmware's (core/ui/cjk_font.c), little-endian
+# u32 words: magic "CJKF", version, glyph size, count, code-point offset, glyph bits offset, body length, body sum
+CJK_MAGIC = b"CJKF"
+CJK_HEADER, CJK_VERSION, CJK_GLYPH = 32, 1, 32
+
+
+def cjk_blob_problem(blob):
+    """Why a file is not the CJK face blob tools/cjkblob.py writes, or None"""
+    if len(blob) < CJK_HEADER + CJK_GLYPH:
+        return "it is %d bytes, too short for the header and one glyph" % len(blob)
+    if blob[:4] != CJK_MAGIC:
+        return "it does not start with CJKF (is this the blob, not the table's C source?)"
+    version, glyph, count, cp_off, bits_off, body_len, sum32 = struct.unpack_from("<7I", blob, 4)
+    if version != CJK_VERSION:
+        return "its format version is %d, not %d" % (version, CJK_VERSION)
+    if glyph != CJK_GLYPH:
+        return "its glyphs are %d bytes, not %d" % (glyph, CJK_GLYPH)
+    if not count or count > (len(blob) - CJK_HEADER) // (CJK_GLYPH + 2):
+        return "its glyph count %d does not fit its %d bytes" % (count, len(blob))
+    if cp_off != CJK_HEADER:
+        return "its code-point table is at %d, not %d" % (cp_off, CJK_HEADER)
+    if bits_off != ((CJK_HEADER + 2 * count + 3) & ~3):
+        return "its glyph bits are at %d, not where %d code points end" % (bits_off, count)
+    if body_len != bits_off - CJK_HEADER + CJK_GLYPH * count:
+        return "its body length %d does not match its %d glyphs" % (body_len, count)
+    if CJK_HEADER + body_len != len(blob):
+        return "it is %d bytes, not the %d its header gives" % (len(blob), CJK_HEADER + body_len)
+    if sum(blob[CJK_HEADER:]) & 0xFFFFFFFF != sum32:
+        return "its checksum does not match its bytes (the file is damaged)"
+    return None
 
 
 class DumpError(Exception):
@@ -774,13 +807,14 @@ _PAIRED = {getattr(b, "part_of", None) for b in rfoundryboards.BOARDS.values()} 
 C7_BOARDS = {b.id: dict({"id": b.stub["id"], "name": b.model, "names": tuple(b.debuglink_names), "latch": b.stub["latch"],
                          "key": b.stub["key"], "nand": b.stub["nand"], "progmem": b.stub["progmem"],
                          "rom_entry": b.stub.get("rom_entry"), "led": b.stub.get("led") or {"red": LED_RED, "green": LED_GREEN},
-                         "protect": b.protect, "write_test": b.stub.get("write_test"), "part_of": getattr(b, "part_of", None),
-                         "bl2": b.bl2,
+                         "protect": b.protect, "write_test": b.stub.get("write_test"), "cjk": b.stub.get("cjk"),
+                         "part_of": getattr(b, "part_of", None), "bl2": b.bl2,
                          "pair": getattr(b, "part_of", None) is not None or b.id in _PAIRED},
                         **{k: v for k, v in b.stub.items() if k in ("uart", "bridge")})
              for b in rfoundryboards.BOARDS.values() if b.stub and b.stub["tool"] == "stubtool"}
 GENERIC = {"id": 0, "name": "HR_C7000 radio", "names": (), "latch": 255, "key": 255, "nand": False, "progmem": 0x100000,
-           "rom_entry": None, "bl2": None, "led": {"red": 255, "green": 255}, "protect": [], "write_test": None}   # an unknown radio: no pin driven as an LED
+           "rom_entry": None, "bl2": None, "led": {"red": 255, "green": 255}, "protect": [], "write_test": None,
+           "cjk": None}   # an unknown radio: no pin driven as an LED
 # The tool installs at one application start, which every board must use: a radio whose bootloader ends elsewhere has to
 # give this tool and the web flasher a per-board start first, or an install would overwrite the end of that bootloader
 for _b in rfoundryboards.BOARDS.values():
@@ -1986,12 +2020,16 @@ class Radio:
                              or "none for the %s (board.toml [flash.stub] write_test)" % self.profile["name"]))
 
     def write_ok(self, mem):
-        """The regions a write or erase may touch besides the application: the program flash's test sectors, and the data
-        flash's the board profile names (none on a radio without one)."""
+        """The regions a write or erase may touch besides the application: the program flash's test sectors and the board's
+        CJK face region, and the data flash's the board profile names (none on a radio without one)."""
         if mem == "q128":
             wt = self.profile.get("write_test")
             return [tuple(wt)] if wt is not None else []
-        return list(WRITE_OK.get(mem, []))
+        regions = list(WRITE_OK.get(mem, []))
+        cjk = (self.profile or {}).get("cjk")
+        if mem == "progmem" and cjk:
+            regions.append(tuple(cjk))
+        return regions
 
     def erase_sectors(self, mem, start, end):
         self.check_writable()
@@ -2233,6 +2271,38 @@ class Radio:
         bad = self.verify(mem, data, start)
         if bad:
             raise DumpError("verify after write: sectors differ at %s" % ", ".join("0x%X" % x for x in bad))
+
+    def write_cjk(self, blob, progress=None):
+        """Program the CJK face blob into the board's [flash.stub] cjk region: only the 4 KB sectors whose CRC differs
+        are written, then everything is verified. The region is outside the application; a radio without a valid blob
+        draws boxes for Chinese and nothing else changes. Returns (sectors written, sectors left alone)."""
+        mem = "progmem"
+        blob = bytes(blob)
+        region = (self.profile or {}).get("cjk")
+        if not region:
+            raise Refusal("the %s has no CJK face region (board.toml [flash.stub] cjk): nothing written"
+                          % (self.profile or GENERIC)["name"])
+        lo, hi = region
+        why = cjk_blob_problem(blob)
+        if why:
+            raise Refusal("the CJK face blob: %s" % why)
+        if len(blob) > hi - lo:
+            raise Refusal("the CJK face blob is %d bytes, over the board's 0x%X-0x%X region" % (len(blob), lo, hi))
+        end = lo + (len(blob) + SECTOR - 1) // SECTOR * SECTOR
+        padded = blob + b"\xff" * (end - lo - len(blob))
+        self.check_writable()
+        self.check_write_range(mem, lo, end)
+        self.check_id(mem, end)
+        head = bytes(self.read_flash(mem, lo, 4))
+        if head not in (b"\xff" * 4, CJK_MAGIC):
+            raise Refusal("0x%X starts with %s, neither blank flash nor a CJK face blob: something else uses the board's "
+                          "cjk region" % (lo, head.hex()))
+        todo = self.verify(mem, padded, lo)
+        self.write_sectors(mem, padded, lo, todo, progress)
+        bad = self.verify(mem, padded, lo)
+        if bad:
+            raise DumpError("verify after write: sectors differ at %s" % ", ".join("0x%X" % x for x in bad))
+        return len(todo), (end - lo) // SECTOR - len(todo)
 
     def sums(self, mem, addr, count):
         """[(crc32, blank)] for `count` sectors from addr, computed by the radio."""
@@ -3810,6 +3880,29 @@ def self_test():
         check(False, "oversized image refused")
     except DumpError:
         pass
+    # the CJK face blob in the board's region (outside the application)
+    body = struct.pack("<H2x", 0x4E00) + bytes(range(CJK_GLYPH))
+    cjk = CJK_MAGIC + struct.pack("<7I", CJK_VERSION, CJK_GLYPH, 1, CJK_HEADER, CJK_HEADER + 4, len(body),
+                                  sum(body) & 0xFFFFFFFF) + body
+    check(cjk_blob_problem(cjk) is None, "cjk_blob_problem takes a blob built here")
+    check(cjk_blob_problem(cjk[:-1]) is not None, "cjk_blob_problem refuses a short file")
+    hurt = bytearray(cjk)
+    hurt[-1] ^= 0xFF
+    check(cjk_blob_problem(bytes(hurt)) is not None, "cjk_blob_problem refuses a damaged body")
+    r.profile = dict(r.profile, cjk=[0xF8000, 0x100000])
+    check((0xF8000, 0x100000) in r.write_ok("progmem"), "the board's CJK region is a writable program flash region")
+    nw, nk = r.write_cjk(cjk)
+    check(nw == 1 and nk == 0 and radio.images["progmem"][0xF8000:0xF8000 + len(cjk)] == cjk,
+          "write_cjk programs and verifies the board's region (%d written, %d kept)" % (nw, nk))
+    check(radio.images["progmem"][APP_START:APP_START + len(appimg2)] == appimg2,
+          "write_cjk leaves the application alone")
+    nw, nk = r.write_cjk(cjk)
+    check(nw == 0 and nk == 1, "write_cjk writes no sector that already holds the blob")
+    try:
+        r.write_cjk(b"\0" * SECTOR)
+        check(False, "a file that is not the CJK face blob refused")
+    except DumpError as e:
+        check("CJKF" in str(e), "a file that is not the CJK face blob refused (%s)" % e)
     # protected regions (board.toml [[flash.protect]]): refused before anything is erased, whoever builds the command
     r.profile = dict(r.profile, protect=[
         {"mem": "progmem", "start": APP_START + 2 * SECTOR, "end": APP_START + 3 * SECTOR, "what": "test (x.md 1)"},
@@ -5489,6 +5582,10 @@ def main(argv=None, raise_errors=False):
                     "instead of the boot-ROM load. A stub already running is attached to instead")
     ap.add_argument("--rfoundry-stub", metavar="FILE", help="with --rfoundry-enter: this stub image instead of the embedded one (which is chosen by the RAM span the "
                     "firmware reports); refused unless it is linked for that span")
+    ap.add_argument("--write-cjk", metavar="FILE", help="write the CJK face blob (tools/cjkblob.py) into the program flash "
+                    "region the board reserves for it ([flash.stub] cjk): only changed 4 KB sectors are written, then "
+                    "verified. For a build with CONFIG_CJK_FACE_FLASH, whose app image does not hold the face; the "
+                    "application is never touched")
     ap.add_argument("--write-app", metavar="IMAGE", help="program an RadioFoundry application image (raw .bin linked for 0x0300C000) into the "
                     "program flash at 0xC000: only changed 4 KB sectors are written, then verified; the bootloader is never touched. "
                     "Use with --rfoundry-enter (radio running RadioFoundry) or the boot-ROM load; finish with --boot reset. On a radio with "
@@ -5545,7 +5642,7 @@ def main(argv=None, raise_errors=False):
         if f:
             jobs.append((mem, f, rng))
     only_boot = not (jobs or a.probe or a.peek or a.verify_progmem or a.verify_q128 or a.verify_nand or a.led_test
-                     or a.led_seq or a.write_test or a.write_app or a.write_q128 or a.secreg or a.write_secreg)
+                     or a.led_seq or a.write_test or a.write_cjk or a.write_app or a.write_q128 or a.secreg or a.write_secreg)
     if only_boot and not a.boot:
         ap.error("nothing to do: give --progmem, --q128, --verify-*, --probe, --peek or OUT")
     if (a.secreg or a.write_secreg) and a.board in C7_BOARDS:
@@ -5600,6 +5697,10 @@ def main(argv=None, raise_errors=False):
                 raise DumpError(why + ": wrong image or wrong port? Nothing was sent (--force writes it anyway)")
             if why:
                 print("warning: %s; writing it anyway (--force)" % why)
+        if a.write_cjk:                         # so is a file that is not the blob: nothing was sent yet
+            why = cjk_blob_problem(open(a.write_cjk, "rb").read())
+            if why:
+                raise DumpError("%s: %s: nothing was sent" % (a.write_cjk, why))
         if a.write_q128:
             raise DumpError("--write-q128 is for the STM32 radios (DM-1701, MD-380)")
         if a.secreg or a.write_secreg:
@@ -5657,7 +5758,7 @@ def main(argv=None, raise_errors=False):
             print("SPI NAND %s: %d MB" % (radio.jedec("nand").hex(), radio.mem_size("nand") >> 20))
         if a.baud == "off" or bridged:
             pass
-        elif radio.sector_op and (a.baud == "auto" or (a.baud is None and (jobs or a.write_app))):
+        elif radio.sector_op and (a.baud == "auto" or (a.baud is None and (jobs or a.write_app or a.write_cjk))):
             b = radio.auto_baud()               # protocol 7: proven both ways, and it falls back by itself if it stops holding
             print("serial link at %d baud" % b)
         elif a.baud == "auto":                  # an older stub: no way back from a raised rate that stops holding
@@ -5681,6 +5782,16 @@ def main(argv=None, raise_errors=False):
         if a.led_seq:
             steps, rep, hold = parse_led_spec(a.led_seq)
             radio.led_sequence(steps, rep, hold)
+        if a.write_cjk:
+            blob = open(a.write_cjk, "rb").read()
+            t0 = time.monotonic()
+            nw, nk = radio.write_cjk(blob, lambda i, n: print(
+                "\rwriting: %d of %d sectors written" % (i, n), end="", flush=True))
+            print("\n%s: %d bytes, %d sectors written, %d unchanged, verified by CRC, %.0f s"
+                  % (a.write_cjk, len(blob), nw, nk, time.monotonic() - t0))
+            print("sha256", hashlib.sha256(blob).hexdigest())
+            if not a.boot and not a.write_app:
+                print("the face is written: power-cycle the radio to start the firmware (or give --boot reset)")
         if a.write_app:
             image = open(a.write_app, "rb").read()
             if a.board is None:                 # the profile a stub attached to already had: checked before any write

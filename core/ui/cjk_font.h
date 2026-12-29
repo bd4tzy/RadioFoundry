@@ -18,7 +18,8 @@
 
 // The glyph of a code point: CJK_FONT_H rows of CJK_FONT_ROW_BYTES bytes, MSB the left of the 16, or NULL when the
 // font has none (the text layer draws a box). Built with CONFIG_LANG_ZH (the Chinese catalog) or CONFIG_CJK_FACE
-// (Chinese names on an English UI); without either the call returns NULL
+// (Chinese names on an English UI); without either the call returns NULL. CONFIG_CJK_FACE_FLASH reads the face from
+// program flash outside the app image instead of the linked table
 const uint8_t *cjk_font_glyph(uint32_t cp);
 
 #endif

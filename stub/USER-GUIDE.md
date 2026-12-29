@@ -84,6 +84,16 @@ a build without DMR, one DMR build over another, and a build without DMR over a 
 for a stub built elsewhere; the tool refuses one that does not match the running build, before the radio is touched.
 `--legacy-stub` uses the loaders of earlier tool versions, if the current one ever gives trouble.
 
+**Chinese on the GD-88.** Its Chinese build keeps the glyph face in program flash outside the app image, so flashing the
+install image does not write it. Write it once from the download, with the radio on as for `--write-app`:
+
+```
+python3 stubtool.py PORT --rfoundry-enter --write-cjk rfoundry_gd88_cjk.bin
+```
+
+The tool checks the file, writes only what differs and verifies every sector. Without it, or with a damaged copy, the
+radio draws a box for every Chinese character and otherwise works. Write it again after a build whose glyph table changed.
+
 The DB25-D also has an SPI NAND chip (recordings, and RadioFoundry's own area at 0xF000000). Read all of it with
 `--nand nand.bin` (the size comes from the chip's ID), or part of it with `--nand-range START:END`, and compare with
 `--verify-nand nand.bin`. The NAND is only read, never written.
