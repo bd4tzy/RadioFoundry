@@ -1682,7 +1682,7 @@ msgctxt "HINT_1_5_PICK_BACK"
 msgid "1-5 pick  Back"
 msgstr "1-5 choix  Retour"
 
-#: core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WORD_ZONE"
 msgid "Zone"
 msgstr "Zone"
@@ -1787,7 +1787,7 @@ msgctxt "TRUNK_ROW_PHONE_CALL"
 msgid "Phone call "
 msgstr "Appel téléphonique "
 
-#: core/ui/ui_find.c
+#: core/ui/ui_find.c core/ui/ui_screens.c
 msgctxt "FIND_CHIP_MENU"
 msgid "Menu"
 msgstr "Menu"
@@ -1812,7 +1812,7 @@ msgctxt "GPS_TITLE_SKY"
 msgid "Sky"
 msgstr "Ciel"
 
-#: core/ui/ui_gps.c
+#: core/ui/ui_gps.c core/ui/ui_screens.c
 msgctxt "GPS_TITLE_SIGNAL"
 msgid "Signal"
 msgstr "Signal"
@@ -1942,6 +1942,11 @@ msgctxt "TITLE_ZONES"
 msgid "Zones"
 msgstr "Zones"
 
+#: core/ui/ui_menus.c core/ui/ui_screens.c
+msgctxt "WORD_SCAN"
+msgid "Scan"
+msgstr "Balayage"
+
 #: core/ui/ui_menus.c
 msgctxt "HUB_VALUE_NEW"
 msgid " new"
@@ -1958,9 +1963,24 @@ msgid "Channels: not in this build"
 msgstr "Canaux non supportés"
 
 #: core/ui/ui_menus.c
-msgctxt "HINT_1_7_OPEN_BACK"
-msgid "1-7 open  Back"
-msgstr "1-7 ouvrir  Retour"
+msgctxt "HINT_1_8_OPEN_BACK"
+msgid "1-8 open  Back"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "HINT_1_9_OPEN_BACK"
+msgid "1-9 open  Back"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "HUB_TITLE"
+msgid "Main menu"
+msgstr ""
+
+#: core/ui/ui_menus.c
+msgctxt "HUB_ITEMS"
+msgid " items"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -2711,11 +2731,6 @@ msgstr "Alias interloc. TS2"
 msgctxt "CHAN_LABEL_TX_TIMEOUT"
 msgid "TX time-out"
 msgstr "Délai max TX (TOT)"
-
-#: core/ui/ui_menus.c core/ui/ui_screens.c
-msgctxt "WORD_SCAN"
-msgid "Scan"
-msgstr "Balayage"
 
 #: core/ui/ui_menus.c
 msgctxt "LABEL_BATTERY_SAVER"
@@ -3586,6 +3601,11 @@ msgstr "Max 10,0 ppm"
 msgctxt "ABOUT_LABEL_SOURCE"
 msgid "Source: "
 msgstr "Origine : "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_VALUE_SOURCE_CHENGHU"
+msgid "Chenghu Association"
+msgstr ""
 
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_LABEL_IMAGE"
@@ -6078,6 +6098,16 @@ msgid "Busy"
 msgstr "Occupé"
 
 #: core/ui/ui_screens.c
+msgctxt "HOME_TX_WORD"
+msgid "Transmitting"
+msgstr ""
+
+#: core/ui/ui_screens.c
+msgctxt "QUICK_TITLE"
+msgid "Quick"
+msgstr "Rapide"
+
+#: core/ui/ui_screens.c
 msgctxt "DUAL_STATE_SENDING_ON"
 msgid "SENDING on "
 msgstr "ÉMISSION sur "
@@ -6321,11 +6351,6 @@ msgstr "{Ht/Bas: +/- shift 0-9 TX|Ht/Bas shift 0-9 TX|Ht/Bas shift 0-9 TX|Ht/Bas
 msgctxt "QUICK_HINT_OK_SETS"
 msgid "  OK sets"
 msgstr "  OK valide"
-
-#: core/ui/ui_screens.c
-msgctxt "QUICK_TITLE"
-msgid "Quick"
-msgstr "Rapide"
 
 #: core/ui/ui_screens.c
 msgctxt "QUICK_HINT"

@@ -385,3 +385,6 @@
 森林
 高山
 海边
+
+# The fork's channels and contacts (the owner's codeplug)
+吴江澄湖甪直苏州园区曙光陈明明

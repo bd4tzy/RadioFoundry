@@ -1684,7 +1684,7 @@ msgctxt "HINT_1_5_PICK_BACK"
 msgid "1-5 pick  Back"
 msgstr "1-5 选  返回"
 
-#: core/ui/ui_dual.c core/ui/ui_menus.c
+#: core/ui/ui_dual.c core/ui/ui_menus.c core/ui/ui_screens.c
 msgctxt "WORD_ZONE"
 msgid "Zone"
 msgstr "区域"
@@ -3603,6 +3603,11 @@ msgstr "最大 10.0 ppm"
 msgctxt "ABOUT_LABEL_SOURCE"
 msgid "Source: "
 msgstr "来源： "
+
+#: core/ui/ui_menus.c
+msgctxt "ABOUT_VALUE_SOURCE_CHENGHU"
+msgid "Chenghu Association"
+msgstr "澄湖协会"
 
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_LABEL_IMAGE"

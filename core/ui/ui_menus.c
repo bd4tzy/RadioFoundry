@@ -5888,11 +5888,11 @@ static const char *const about_third[][2] = RFOUNDRY_ABOUT_THIRD_PARTY;
 static uint16_t about_first;	// first line shown
 static uint16_t about_max;	// the largest first line (from the last draw)
 
-// The text's bytes: the two lists make generated, this build's font lines, and 296 for the rest (the version lines,
-// the labels, and 35 for a translation's longer ones). A fixed size cut the last lines off where the lists are long.
-// The support info: the source and image lines and six hardware lines of a label and up to 30 characters
-// (a board with more loses the last license lines, not the support info)
-#define ABOUT_TEXT_MAX (296u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
+// The text's bytes: the two lists make generated, this build's font lines, and 304 for the rest (the version lines,
+// the labels, this fork's contributor line, and 35 for a translation's longer ones). A fixed size cut the last lines off
+// where the lists are long. The support info: the source and image lines and six hardware lines of a label and up to 30
+// characters (a board with more loses the last license lines, not the support info)
+#define ABOUT_TEXT_MAX (304u + RFOUNDRY_ABOUT_LIST_BYTES + (CONFIG_FONT_AA ? 32u : 0u) + (CONFIG_LANG_ZH ? 48u : 0u) + \
 	(CONFIG_SUPPORT_INFO ? 352u : 0u))
 
 #if CONFIG_SUPPORT_INFO
@@ -5910,7 +5910,12 @@ bool ui_about_busy(void)
 static void about_support(sbuf_t *b)
 {
 	sb_str(b, TR(ABOUT_LABEL_SOURCE, "Source: "));
-	sb_str(b, tr(support_source_text(support_source())));
+	if (support_source() == SUPPORT_SRC_FORK) {
+		// This fork is the Chenghu Association's: About names it, not the build source's generic word
+		sb_str(b, TR(ABOUT_VALUE_SOURCE_CHENGHU, "Chenghu Association"));
+	} else {
+		sb_str(b, tr(support_source_text(support_source())));
+	}
 	sb_chr(b, '\n');
 	uint8_t d[SHA256_LEN];
 	uint32_t addr, len;
@@ -6008,6 +6013,7 @@ static const char *about_text(void)
 	sb_chr(&b, '\n');
 	sb_str(&b, TR(ABOUT_BODY_CONTRIBUTORS, "Contributors:"));
 	sb_str(&b, "\ngithub.com/radiofoundry");	// on its own line, as a maintainer is: it never wraps after the label
+	sb_str(&b, "\nBD4TZY");			// this fork: its owner, a contributor
 	for (unsigned i = 0; i < RFOUNDRY_ABOUT_THIRD_PARTY_COUNT; i++) {
 		sb_chr(&b, '\n');
 		sb_str(&b, about_third[i][0]);
