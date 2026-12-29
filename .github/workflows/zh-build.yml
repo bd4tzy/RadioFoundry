@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 The RadioFoundry Authors
 #
-# A GD-88 image with the Chinese menus (core/ui/lang/zh.po) and the expanded Chinese glyph table
-# (core/ui/cjk_font_data.c: GB2312 level 1 plus extra characters), starting in Chinese. Spanish, on by default, is
+# A GD-88 image with the Chinese menus (core/ui/lang/zh.po) and the full Chinese glyph table
+# (core/ui/cjk_font_data_gbk.c: every GBK character, 21,790 glyphs), starting in Chinese. Spanish, on by default, is
 # left out: the app region has room for the Chinese catalog only without it. The face itself is in program flash
 # outside the app image (CONFIG_CJK_FACE_FLASH), written once with stub/stubtool.py --write-cjk; the artifact holds
 # both the install image and that blob.
@@ -41,14 +41,14 @@ jobs:
           $RUN make BOARD=gd88 CONFIG_LANG_ZH=y CONFIG_LANG_ES=n CONFIG_LANG_DEFAULT_ZH=y CONFIG_CJK_FACE_FLASH=y size
           # The GD-88 starts through RadioFoundry's BL2 at 0x0300C000: the image to write is the install image
           # (rfoundry_gd88_install.bin). Its application is linked for 0x0300D000, the app region to the codec slot
-          # (boards/gd88/memory.ld); the CJK face is the separate blob at 0x03101000, outside that region
+          # (boards/gd88/memory.ld); the CJK face is the separate blob at 0x03110000, outside that region
           python3 - <<'EOF'
           import os
           lo, hi = 0x0300D000, 0x030E8000
           n = os.path.getsize("build/gd88/rfoundry_gd88.bin")
           b = os.path.getsize("build/gd88/rfoundry_gd88_cjk.bin")
           print("app image %d B of the %d B app region (%.1f%%), %d B free" % (n, hi - lo, 100.0 * n / (hi - lo), hi - lo - n))
-          print("CJK face blob %d B (0x03101000, outside the app region)" % b)
+          print("CJK face blob %d B of %d B (0x03110000..0x031E0000, outside the app region)" % (b, 0xD0000))
           print("install image %d B" % os.path.getsize("build/gd88/rfoundry_gd88_install.bin"))
           EOF
           ls -l build/gd88/rfoundry_gd88.bin build/gd88/rfoundry_gd88_install.bin build/gd88/rfoundry_gd88_cjk.bin \

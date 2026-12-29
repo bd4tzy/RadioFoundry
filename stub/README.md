@@ -165,7 +165,8 @@ stubtool.py PORT --board gd88b --write-app build/gd88b/rfoundry_gd88b_install.bi
 ```
 
 A GD-88 build with `CONFIG_CJK_FACE_FLASH` keeps the Chinese glyph face out of the app image. The build packs it into
-`build/gd88/rfoundry_gd88_cjk.bin`, and the radio reads it at 0x03101000, in the `board.toml` `[flash.stub] cjk` region.
+`build/gd88/rfoundry_gd88_cjk.bin` (the full GBK face, 21,790 glyphs), and the radio reads it at 0x03110000, in the
+`board.toml` `[flash.stub] cjk` region (0x03110000..0x031E0000).
 Write it once (and again after a change to the table) from a running RadioFoundry or the loader:
 
 ```sh

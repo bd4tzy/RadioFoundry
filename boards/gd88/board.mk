@@ -10,11 +10,14 @@ PLATFORM   := hrc7000
 MCU_DEFS   := -DHRC_HOST_UART=1 -DHRC_LOADER_CPU_HZ=72000000u
 # 2 MB program flash: the debug link's READ_MEM window over it (platform/hrc7000/mem_window.h)
 MCU_DEFS   += -DHRC_XIP_FLASH_SIZE=0x200000u
-# The CJK face in program flash outside the app region (CONFIG_CJK_FACE_FLASH): 32 KB between the page the IAP
-# loader's erase reaches past the codec slot (0x03100800) and the stock data area at 0x0310C000. The build writes
-# the blob tools/cjkblob.py packs; the stub writes it into the radio once (board.toml [flash.stub] cjk)
-CJK_FACE_FLASH_ADDR := 0x03101000
-CJK_FACE_FLASH_SIZE := 0x8000
+# The CJK face in program flash outside the app region (CONFIG_CJK_FACE_FLASH): 832 KB between the stock data
+# area at 0x0310C000 and the protected display record at 0x031FD000, enough for the full GBK face. The build
+# writes the blob tools/cjkblob.py packs; the stub writes it into the radio once (board.toml [flash.stub] cjk)
+CJK_FACE_FLASH_ADDR := 0x03110000
+CJK_FACE_FLASH_SIZE := 0xD0000
+# The blob carries the full GBK face (core/ui/cjk_font_data_gbk.c: 21,790 glyphs, 740,892 bytes), so every Chinese name
+# draws; core/ui/cjk_font_data.c keeps the smaller catalog table the other boards link
+CJK_FACE_SOURCE := core/ui/cjk_font_data_gbk.c
 MCU_DEFS   += -DCJK_FACE_FLASH_ADDR=$(CJK_FACE_FLASH_ADDR) -DCJK_FACE_FLASH_SIZE=$(CJK_FACE_FLASH_SIZE)
 BOARD_DIRS := boards/gd88 boards/gd88/common drivers/rf/rfbus drivers/rf/superhet drivers/rf/bk4819 drivers/rf/fd6818 drivers/rf/at1141 drivers/rf/subaudio drivers/display/ili9341 drivers/input/keymatrix \
 	drivers/input/quadrature drivers/input/sharedptt drivers/input/plugptt drivers/flash/spi_nand drivers/flash/nand_store drivers/modem/hrc7000 \

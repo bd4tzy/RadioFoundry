@@ -224,7 +224,9 @@ APP_ASM := $(foreach d,$(APP_DIRS),$(sort $(wildcard $(d)/*.S)))
 # A board's steps in its BL2 (boot/stage_board.h) build into the stage only
 APP_SRC := $(filter-out $(BOOT_BOARD_SRC),$(APP_SRC))
 # The CJK face in program flash outside the app image (CONFIG_CJK_FACE_FLASH): the generated table is not linked; the
-# app reads the blob at the board's CJK_FACE_FLASH_ADDR (core/ui/cjk_font.c, tools/cjkblob.py)
+# app reads the blob at the board's CJK_FACE_FLASH_ADDR (core/ui/cjk_font.c, tools/cjkblob.py). The full GBK table is
+# only ever packed into that blob (CJK_FACE_SOURCE), never linked into an app image
+APP_SRC := $(filter-out core/ui/cjk_font_data_gbk.c,$(APP_SRC))
 ifeq ($(CONFIG_CJK_FACE_FLASH),y)
 APP_SRC := $(filter-out core/ui/cjk_font_data.c,$(APP_SRC))
 endif
@@ -559,7 +561,8 @@ $(error CONFIG_CJK_FACE_FLASH=y needs CJK_FACE_FLASH_ADDR and CJK_FACE_FLASH_SIZ
 endif
 CJK_BLOB := $(BUILD)/rfoundry_$(BOARD)_cjk.bin
 all: $(CJK_BLOB)
-$(CJK_BLOB): core/ui/cjk_font_data.c tools/cjkblob.py
+CJK_FACE_SOURCE ?= core/ui/cjk_font_data.c
+$(CJK_BLOB): $(CJK_FACE_SOURCE) tools/cjkblob.py
 	@mkdir -p $(dir $@)
 	python3 tools/cjkblob.py --source $< --output $@ --addr $(CJK_FACE_FLASH_ADDR) --size $(CJK_FACE_FLASH_SIZE)
 endif

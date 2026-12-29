@@ -98,9 +98,9 @@ progmem = 0x200000
 tested = false
 stock_console = "usmart"
 calibration = { progmem = 0x1FE000, nand = 0x280000, magic = "TUNE" }
-# The CJK face blob (CONFIG_CJK_FACE_FLASH, board.mk CJK_FACE_FLASH_ADDR): above the page an install's erase reaches
-# past the codec slot and below the stock data area at 0x0310C000 (stub/stubtool.py --write-cjk)
-cjk = { start = 0x101000, end = 0x109000 }
+# The CJK face blob (CONFIG_CJK_FACE_FLASH, board.mk CJK_FACE_FLASH_ADDR): above the stock data area at 0x0310C000
+# and below the protected display record at 0x031FD000 (stub/stubtool.py --write-cjk)
+cjk = { start = 0x110000, end = 0x1E0000 }
 
 # The codec slot and windows come from boards/gd88/memory.ld (__codec_*, the script CONFIG_DMR selects)
 [codec]

@@ -3,7 +3,8 @@
 # Copyright (c) 2026 The RadioFoundry Authors
 """Pack the generated CJK face into the blob a board keeps in program flash outside the app image.
 
-core/ui/cjk_font_data.c holds the face as two arrays: the sorted code points and their 16x16 glyphs. A board with
+The generated table (core/ui/cjk_font_data.c, or the larger core/ui/cjk_font_data_gbk.c the GD-88 names in
+CJK_FACE_SOURCE) holds the face as two arrays: the sorted code points and their 16x16 glyphs. A board with
 CONFIG_CJK_FACE_FLASH does not link that file: it reads the face where the board's board.mk puts it
 (CJK_FACE_FLASH_ADDR), and the app region keeps the space. This tool reads the arrays and writes the blob, which the
 stub writes into the radio once (stub/stubtool.py --write-cjk).
@@ -16,8 +17,8 @@ each, the layout of core/ui/cjk_font.h). The header is 8 u32 words:
    16  code-point offset     20  glyph bits offset
    24  body length           28  additive sum of the body's bytes
 
-    tools/cjkblob.py --source core/ui/cjk_font_data.c \
-        --output build/gd88/rfoundry_gd88_cjk.bin --addr 0x03101000 --size 0x8000
+    tools/cjkblob.py --source core/ui/cjk_font_data_gbk.c \
+        --output build/gd88/rfoundry_gd88_cjk.bin --addr 0x03110000 --size 0xD0000
 """
 import argparse
 import os

@@ -15,9 +15,11 @@ and writes the C tables the firmware links (core/ui/cjk_font_data.c) plus a PNG 
         --po core/ui/lang/zh.po --chars-file tools/cjk_names_zh.txt \
         --out-c core/ui/cjk_font_data.c --out-png /tmp/cjk.png
     tools/cjkfont.py ... --text "确认 取消 信道" --out-c /tmp/cjk.c
+    tools/cjkfont.py ... --gbk --out-c core/ui/cjk_font_data_gbk.c   # the GD-88's full face
 
 --chars-file adds characters from a UTF-8 file (one name per line, # comments ignored) to the catalog's characters.
-It is for user text the catalogs do not contain, such as Chinese channel names.
+It is for user text the catalogs do not contain, such as Chinese channel names. --gbk adds every GBK character
+(21,790 drawable glyphs): the full face a board with room in program flash can carry.
 The cell is 16x16 pixels because smaller is not readable: at 12x12 an outline font loses the strokes of all but the
 simplest characters (a hand-tuned 12x12 bitmap font would do it, but none with a license that suits this project).
 
@@ -103,6 +105,20 @@ def gb2312_level1():
     return chars
 
 
+def gbk_chars():
+    """Every character GBK maps to a non-ASCII BMP code point: GB2312 plus the traditional, rare and name glyphs."""
+    chars = set()
+    for hb in range(0x81, 0xFF):
+        for lb in list(range(0x40, 0x7F)) + list(range(0x80, 0xFF)):
+            try:
+                ch = bytes([hb, lb]).decode("gbk")
+            except UnicodeDecodeError:
+                continue
+            if len(ch) == 1 and ord(ch) > 0x7E:
+                chars.add(ch)
+    return chars
+
+
 def codepoint_ok(cp):
     # The BMP only: a catalog's UTF-8 never carries a surrogate, and every CJK block is below U+10000
     return 0 < cp <= 0xFFFF and not 0xD800 <= cp <= 0xDFFF
@@ -185,6 +201,8 @@ def main():
     ap.add_argument("--chars-file", help="also take the characters from a UTF-8 name list (# comments ignored)")
     ap.add_argument("--gb2312-level1", action="store_true",
                     help="also the 3755 common ideographs (GB2312 level 1), so Chinese channel names draw")
+    ap.add_argument("--gbk", action="store_true",
+                    help="also every GBK character (21k+), a complete Chinese face including rare and traditional glyphs")
     ap.add_argument("--font-name", default="", help="the font and its version, for the generated file's notice")
     ap.add_argument("--copyright", required=True, help="the font's copyright line (SPDX-FileCopyrightText)")
     ap.add_argument("--license", required=True, help="the font's license text, carried in the generated file")
@@ -200,6 +218,8 @@ def main():
         chars |= chars_from_file(args.chars_file)
     if args.gb2312_level1:
         chars |= gb2312_level1()
+    if args.gbk:
+        chars |= gbk_chars()
     chars = sorted(ch for ch in chars if codepoint_ok(ord(ch)) and not ch.isspace())
     if not chars:
         ap.error("no characters to build")

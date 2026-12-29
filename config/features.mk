@@ -193,7 +193,8 @@ CONFIG_CJK_FACE ?= n
 # The face in program flash outside the app image, at the address and within the size the board's board.mk gives
 # (CJK_FACE_FLASH_ADDR, CJK_FACE_FLASH_SIZE): the app reads it where it runs, and the generated table
 # core/ui/cjk_font_data.c is left out of the app image (tools/cjkblob.py writes the blob, written into the radio's
-# flash once). Saves the app copy of the face. Needs CONFIG_LANG_ZH or CONFIG_CJK_FACE; an internal switch
+# flash once). A board may pack a larger table than the linked one (CJK_FACE_SOURCE: the GD-88's full GBK face).
+# Saves the app copy of the face. Needs CONFIG_LANG_ZH or CONFIG_CJK_FACE; an internal switch
 CONFIG_CJK_FACE_FLASH ?= n
 # the language the radio starts in, until the user picks one in Settings > Display > Language: one switch per language,
 # at most one on (with more, the first listed wins), off = English. Needs that language's switch. No flash cost
