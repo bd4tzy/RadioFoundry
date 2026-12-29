@@ -65,7 +65,7 @@ typedef struct {
 	uint8_t master_power;		// power for channels set to "default", SETTINGS_UNSET8 = the board's default
 	uint8_t usb_mode;		// the USB personality at power-on: 0 serial, 1 network (docs/spec/usb-network.md 1)
 	uint8_t accent;			// color displays (docs/spec/ui.md 8): SETTINGS_ACCENT_* (was reserved1's first byte;
-					// 0 = the defaults: the theme's highlight, the strip filled)
+					// 0 = the defaults: the theme's highlight, the strip plain)
 	uint8_t vfo_talk_lo;		// the DMR VFO's talk target ID, bits 0-7 (was reserved1's second byte; see below)
 	uint32_t unused_dmr_id;		// was an own DMR ID override: ignored (the ID is the codeplug's), kept for the layout
 	char radio_name[SETTINGS_NAME_LEN];	// NUL padded, "" = the codeplug's callsign
@@ -366,7 +366,9 @@ static inline void settings_set_aprs_cp_ssid(settings_t *s, uint8_t ssid_plus_1)
 
 // settings_t.accent: bits 0-2 the highlight color (0 the theme's own, 1 red, 2 orange, 3 yellow, 4 teal, 5 light blue,
 // 6 purple, 7 pink), bit 3 set: the status strip filled with the highlight color (0, the default: on the screen's
-// background), bits 4-5 the crash report's mode (below), bits 6-7 the vocoder's mic options (SETTINGS_AUDIO_* below)
+// background; a record from before the C UI has SETTINGS_SOUND_STRIP_FILLED clear, and there bit 3 meant plain, so
+// ui_svc_storage.c translates), bits 4-5 the crash report's mode (below), bits 6-7 the vocoder's mic options
+// (SETTINGS_AUDIO_* below)
 #define SETTINGS_ACCENT_COLOR	0x07u
 #define SETTINGS_ACCENT_FILLED	0x08u
 
@@ -409,10 +411,12 @@ static inline void settings_set_crash_contact(settings_t *s, uint16_t num)
 	s->updown_home = (uint8_t)((s->updown_home & 0x83u) | (((num >> 6) & 0x1Fu) << 2));
 }
 
-// settings_t.sound_flags (bits 2..3 reserved, 0)
+// settings_t.sound_flags (bit 3 reserved, 0)
 #define SETTINGS_KNOB_LOCK		0x01u	// the volume knob does nothing while the keys are locked (Settings > Key lock > Knob when locked Off)
 #define SETTINGS_SOUND_HANDSET_SPK	0x02u	// the hand microphone's speaker plays beside the radio's own (Settings > Sound > Hand mic
 						// speaker; 0 = off, as an older record reads). radio_set_speaker_out, SPK_OUT_HANDSET
+#define SETTINGS_SOUND_STRIP_FILLED	0x04u	// accent bit 3 means the status strip filled (the C UI). Clear in a record from before it,
+						// where bit 3 meant the strip plain: the getter and setter translate (ui_svc_storage.c)
 #define SETTINGS_TONES_OFF_SHIFT	4	// radio_settings_t.tones_off, the radio's own copy of the codeplug's tone keys
 #define SETTINGS_TONES_OFF_MASK		0xF0u
 

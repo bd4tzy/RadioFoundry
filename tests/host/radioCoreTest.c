@@ -6882,7 +6882,8 @@ static void test_ui_settings(void)
 		CHECK(ui_svc_setting_get(UI_SET_LANGUAGE) == ('e' << 8 | 's') && ui_svc_setting_get(UI_SET_AUTO_OFF_MIN) == 0x1234);
 		CHECK(ui_svc_setting_get(UI_SET_THEME) == 3 && ui_svc_setting_get(UI_SET_UPDOWN_HOME) == 0);
 		CHECK(ui_svc_setting_get(UI_SET_KNOB_WHEN_LOCKED) == 0 && ui_svc_setting_get(UI_SET_LOW_BATTERY) == 17);
-		CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 5 && ui_svc_setting_get(UI_SET_STRIP) == 1);
+		// accent bit 3 was the strip plain in records from before the C UI (SETTINGS_SOUND_STRIP_FILLED clear)
+		CHECK(ui_svc_setting_get(UI_SET_ACCENT) == 5 && ui_svc_setting_get(UI_SET_STRIP) == 0);
 		// The hand mic speaker shares sound_flags with the knob lock (SETTINGS_SOUND_HANDSET_SPK beside
 		// SETTINGS_KNOB_LOCK): an older record (bit clear) reads as off, and setting one leaves the other alone
 		CHECK(ui_svc_setting_get(UI_SET_HANDSET_SPK) == 0);
@@ -6891,6 +6892,10 @@ static void test_ui_settings(void)
 		settings_t stored;
 		settings_read(&stored);
 		CHECK(stored.sound_flags == (SETTINGS_KNOB_LOCK | SETTINGS_SOUND_HANDSET_SPK));
+		raw = settings_begin();
+		raw->sound_flags |= SETTINGS_SOUND_STRIP_FILLED;	// a record written since: bit 3 means filled
+		settings_end(0);
+		CHECK(ui_svc_setting_get(UI_SET_STRIP) == 1);
 		raw = settings_begin();
 		raw->vfo_step_hz = 25000;
 		raw->sound_flags = 0;
@@ -6916,7 +6921,7 @@ static void test_ui_settings(void)
 	CHECK(ui_svc_setting_set(UI_SET_ACCENT, 9) && ui_svc_setting_get(UI_SET_ACCENT) == 7 &&
 	      ui_svc_setting_get(UI_SET_STRIP) == 0);
 	settings_read(&sv);
-	CHECK(sv.accent == 7);
+	CHECK(sv.accent == 7 && (sv.sound_flags & SETTINGS_SOUND_STRIP_FILLED));	// the setter marks the new meaning
 	CHECK(ui_svc_setting_set(UI_SET_STRIP, 1) && ui_svc_setting_get(UI_SET_ACCENT) == 7);
 	CHECK(ui_svc_setting_set(UI_SET_ACCENT, 0) && ui_svc_setting_get(UI_SET_STRIP) == 1);
 	settings_read(&sv);

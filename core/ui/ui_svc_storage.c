@@ -351,7 +351,11 @@ static __attribute__((noinline)) int32_t setting_get_flash(uint8_t id)
 	case UI_SET_ACCENT:
 		return SETTINGS_FIELD(accent) & SETTINGS_ACCENT_COLOR;
 	case UI_SET_STRIP:
-		return (SETTINGS_FIELD(accent) & SETTINGS_ACCENT_FILLED) != 0;
+		// A record from before the C UI keeps the old meaning of accent bit 3 (set: plain); SETTINGS_SOUND_STRIP_FILLED
+		// marks one written since, where it is the strip filled
+		if (SETTINGS_FIELD(sound_flags) & SETTINGS_SOUND_STRIP_FILLED)
+			return (SETTINGS_FIELD(accent) & SETTINGS_ACCENT_FILLED) != 0;
+		return (SETTINGS_FIELD(accent) & SETTINGS_ACCENT_FILLED) == 0;
 	case UI_SET_UPDOWN_HOME:
 		return settings_updown_home_of(SETTINGS_FIELD(updown_home));
 	case UI_SET_LABEL_FIRST:
@@ -566,6 +570,7 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 					       clamp16(value, 0, SETTINGS_ACCENT_COLOR));
 		} else if (id == UI_SET_STRIP) {
 			st->accent = (uint8_t)(value ? st->accent | SETTINGS_ACCENT_FILLED : st->accent & ~SETTINGS_ACCENT_FILLED);
+			st->sound_flags |= SETTINGS_SOUND_STRIP_FILLED;	// this record's bit 3 means filled (the getter)
 		} else if (id == UI_SET_UPDOWN_HOME) {
 			st->updown_home = (uint8_t)((st->updown_home & ~SETTINGS_SMALL_MASK) | clamp16(value, 0, 2));
 		} else if (id == UI_SET_LOW_BATTERY) {
