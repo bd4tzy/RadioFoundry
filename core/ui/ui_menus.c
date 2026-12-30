@@ -878,10 +878,13 @@ static bool contacts_list_target(uint16_t i, ui_target_t *t)
 static void contacts_list_item(uint16_t i, ui_item_t *it)
 {
 	ui_target_t t;
-	if (contacts_is_new(i))
+	if (contacts_is_new(i)) {
 		str_copy(it->label, sizeof it->label, TR(CONTACT_ROW_NEW, "New contact"));
-	else if (contacts_list_target(i, &t))
+		it->icon = UI_ICON_PLUS;
+	} else if (contacts_list_target(i, &t)) {
 		contact_row(&t, it);
+		it->icon = UI_ICON_CONTACT;
+	}
 }
 
 static void contacts_select(uint16_t i, bool hold)
@@ -907,7 +910,7 @@ static void contacts_context(uint16_t i)
 }
 
 static const ui_scr_def_t contacts_screen = {
-	.name = "contacts", .flags = SF_LIST | SF_FILTER | SF_FIELD, .prefix = TRN(TITLE_CONTACTS, "Contacts"),
+	.name = "contacts", .flags = SF_LIST | SF_FILTER | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_CONTACTS, "Contacts"),
 	.hint = TRN(CONTACT_HINT_LIST, TEXT_ALT_OPEN "0-9 find  OK talk  # more"
 		TEXT_ALT_NEXT "0-9  OK talk  # more" TEXT_ALT_CLOSE),
 	.empty = CONFIG_CONTACT_EDIT ? TRN(CONTACT_EMPTY_NO_MATCH, "No contact matches") :
@@ -921,7 +924,7 @@ static const ui_scr_def_t contacts_screen = {
 static uint16_t none_count(void) { return 0; }
 static void none_item(uint16_t i, ui_item_t *it) { (void)i; (void)it; }
 static const ui_scr_def_t contacts_screen = {
-	.name = "contacts", .flags = SF_LIST | SF_FIELD, .prefix = TRN(TITLE_CONTACTS, "Contacts"),
+	.name = "contacts", .flags = SF_LIST | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_CONTACTS, "Contacts"),
 	.hint = TRN(HINT_BACK, "Back"),
 	.empty = TRN(WHY_CONTACTS_NOT_IN_BUILD, "Contacts: not in this build"), .count = none_count, .item = none_item,
 };
@@ -1002,12 +1005,14 @@ static void msgs_item(uint16_t i, ui_item_t *it)
 	uint16_t aprs_count = ui_svc_aprs_msg_count();
 	if (aprs_new_available() && i == dmr_count + aprs_count) {
 		str_copy(it->label, sizeof it->label, TR(MSG_ROW_NEW_APRS, "New APRS message"));
+		it->icon = UI_ICON_PLUS;
 		return;
 	}
 	bool aprs;
 	uint16_t index;
 	if (!msg_row(i, &aprs, &index))
 		return;
+	it->icon = UI_ICON_MESSAGE;
 	if (aprs) {
 		aprs_msg_t m;
 		if (!ui_svc_aprs_msg((uint8_t)index, &m, false))
@@ -1089,7 +1094,7 @@ static void msgs_context(uint16_t i)
 }
 
 static const ui_scr_def_t messages_screen = {
-	.name = "messages", .flags = SF_LIST | SF_FIELD, .prefix = TRN(TITLE_MESSAGES, "Messages"),
+	.name = "messages", .flags = SF_LIST | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_MESSAGES, "Messages"),
 	.hint = TRN(MSG_HINT_LIST, "OK open  # reply  Back"),
 	.empty = TRN(MSG_EMPTY, "No messages yet"),
 	.count = msgs_count, .item = msgs_item, .select = msgs_select, .context = msgs_context,
@@ -1328,6 +1333,7 @@ static void recent_item(uint16_t i, ui_item_t *it)
 	const ui_recent_t *r = ui_recent_get((uint8_t)i);
 	if (r == NULL)
 		return;
+	it->icon = UI_ICON_CLOCK;
 	sbuf_t b;
 	sb_init(&b, it->label, sizeof it->label);
 	sbuf_t vb;
@@ -1394,7 +1400,7 @@ static void recent_context(uint16_t i)
 }
 
 static const ui_scr_def_t recent_screen = {
-	.name = "recent", .flags = SF_LIST | SF_FIELD, .prefix = TRN(TITLE_RECENT, "Recent"),
+	.name = "recent", .flags = SF_LIST | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_RECENT, "Recent"),
 	.hint = TRN(RECENT_HINT, "PTT talk  # more  Back"),
 	.empty = TRN(EMPTY_NO_CALLS_HEARD, "No calls heard yet"),
 	.count = recent_count, .item = recent_item, .select = recent_select, .context = recent_context,
@@ -1449,18 +1455,21 @@ static void chans_item(uint16_t i, ui_item_t *it)
 	sb_init(&vb, it->value, sizeof it->value);
 	if (chans_is_vfo(raw)) {
 		strcpy(it->label, "VFO");
+		it->icon = UI_ICON_WAVE;
 		if (v->vfo)
 			sb_str(&vb, TR(VALUE_ON, "On"));
 		return;
 	}
 	if (chans_is_new(raw)) {
 		str_copy(it->label, sizeof it->label, TR(ZONE_ROW_CREATE, "Create New Zone"));
+		it->icon = UI_ICON_PLUS;
 		return;
 	}
 	uint16_t zi = (uint16_t)(raw - CH_VFO);
 	if (!codeplug_zone(zi, z))
 		return;
 	str_copy(it->label, sizeof it->label, z->name);
+	it->icon = UI_ICON_ZONE;
 	// The zone's name whole; beside it "Here" for the zone in use and the channel count, as much as fits:
 	// "Here, 16 channels", "Here, 16 ch", "Here" (or "16 channels", "16 ch", nothing)
 	bool here = !v->vfo && zi == v->zone_index;
@@ -1540,7 +1549,7 @@ static void chans_context(uint16_t i)
 }
 
 static const ui_scr_def_t channels_screen = {
-	.name = "zones", .flags = SF_LIST | SF_FILTER | SF_FIELD, .prefix = TRN(TITLE_ZONES, "Zones"),
+	.name = "zones", .flags = SF_LIST | SF_FILTER | SF_FIELD | SF_CARDS, .prefix = TRN(TITLE_ZONES, "Zones"),
 	.hint = TRN(ZONE_HINT_LIST, TEXT_ALT_OPEN "OK go  # channels  0-9 find"
 		TEXT_ALT_NEXT "OK go  # channels" TEXT_ALT_CLOSE),
 	.empty = TRN(ZONE_EMPTY_NO_ZONES, "No zones"),
@@ -1808,6 +1817,7 @@ static void zone_item(uint16_t i, ui_item_t *it)
 #if CONFIG_ZONE_EDIT
 	if (zone_edit_row(raw) != NULL) {
 		str_copy(it->label, sizeof it->label, zone_edit_row(raw));
+		it->icon = raw == 0 ? UI_ICON_PLUS : UI_ICON_TOOLS;
 		return;
 	}
 #endif
@@ -2310,7 +2320,7 @@ static bool offer_waiting(void)
 #endif
 
 static const ui_scr_def_t zone_screen = {
-	.name = "zone", .flags = SF_LIST | SF_FILTER | SF_FIELD, .prefix = TR_NONE,
+	.name = "zone", .flags = SF_LIST | SF_FILTER | SF_FIELD | SF_CARDS, .prefix = TR_NONE,
 	.hint = ZONE_HINT, .empty = TRN(ZONE_EMPTY_NO_CHANNELS, "Empty zone"),
 	.count = ui_filter_count, .item = zone_item, .select = zone_select, .context = ZONE_CONTEXT,
 	.title = zone_title, .enter = zone_enter,
@@ -6827,6 +6837,11 @@ void ui_crash_tick(uint32_t now_ms)
 // user guide) is the same everywhere. A build without diagnostics skips 7, and one without satellite skips 9.
 enum { T_SCAN, T_POSITION, T_HOTSPOT, T_USB_NET, T_SFR, T_ROAM, T_DIAG, T_APRS, T_SATELLITE, T_ZONE_OFFER, T_ROOMS, T_COUNT };
 
+// An icon per tool, in the enum's order (SF_CARDS draws it before the name)
+static const uint8_t tool_icons[] = { UI_ICON_SCAN, UI_ICON_LOCATION, UI_ICON_RADIO, UI_ICON_LINK, UI_ICON_RADIO,
+	UI_ICON_ZONE, UI_ICON_SLIDERS, UI_ICON_MESSAGE, UI_ICON_SATELLITE, UI_ICON_ZONE, UI_ICON_SPEAKER };
+_Static_assert(sizeof tool_icons / sizeof tool_icons[0] == T_COUNT, "an icon per tool");
+
 // A tool this build doesn't have is left out of the list
 static bool tool_shown(uint16_t i)
 {
@@ -6887,6 +6902,7 @@ static void tools_item(uint16_t row, ui_item_t *it)
 	if (i >= T_COUNT)
 		return;
 	str_copy(it->label, sizeof it->label, tr(names[i]));
+	it->icon = tool_icons[i];
 	uint16_t num = (uint16_t)(i + 1u);	// the tool's own number, not its row (see the enum)
 #if CONFIG_YSF
 	// Rooms takes the 0 while no zone offer waits for it (the offer is the rarer and the shorter-lived)
@@ -6996,7 +7012,7 @@ static void tools_select(uint16_t row, bool hold)
 }
 
 static const ui_scr_def_t tools_screen = {
-	.name = "tools", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN, .prefix = TRN(TITLE_TOOLS, "Tools"),
+	.name = "tools", .flags = SF_LIST | SF_NUMBERED | SF_FIELD | SF_HINT_FN | SF_CARDS, .prefix = TRN(TITLE_TOOLS, "Tools"),
 	.hint_fn = tools_hint,
 	.count = tools_count, .item = tools_item, .select = tools_select,
 };

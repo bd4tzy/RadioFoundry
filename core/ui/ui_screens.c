@@ -4367,6 +4367,63 @@ static void card_icon(int id, int x, int y, color_t c)
 		for (int i = 0; i < 5; i++)
 			gfx_hline(x + 3 + i, y + 9 + i, 10 - 2 * i, c);
 		break;
+	case UI_ICON_ZONE:	// stacked zones, as the hub's tile
+		for (int i = 0; i < 3; i++)
+			gfx_rect(x + 2 + i * 2, y + 2 + i * 2, 9, 6, c);
+		gfx_fill(x + 8, y + 11, 6, 1, c);
+		break;
+	case UI_ICON_CONTACT:	// head and shoulders
+		card_circle(x + 8, y + 5, 3, c, true);
+		for (int i = 0; i < 5; i++) {
+			int half = 2 + i / 2;
+			gfx_hline(x + 8 - half, y + 9 + i, 2 * half + 1, c);
+		}
+		break;
+	case UI_ICON_CLOCK:	// a clock
+		card_circle(x + 8, y + 8, 6, c, false);
+		gfx_vline(x + 8, y + 4, 4, c);
+		gfx_hline(x + 8, y + 8, 4, c);
+		gfx_fill(x + 7, y + 7, 3, 3, c);
+		break;
+	case UI_ICON_MESSAGE:	// an envelope, its flap a V from the top corners
+		gfx_rect(x + 1, y + 4, 14, 9, c);
+		for (int i = 0; i <= 6; i++) {
+			gfx_fill(x + 1 + i, y + 4 + i, 2, 1, c);
+			gfx_fill(x + 13 - i, y + 4 + i, 2, 1, c);
+		}
+		break;
+	case UI_ICON_TOOLS:	// an open-end wrench, as the hub's tile
+		for (int i = 0; i < 7; i++)
+			gfx_fill(x + 2 + i, y + 12 - i, 2, 2, c);
+		for (int dy = -3; dy <= 3; dy++) {
+			int dx = 0;
+			while ((dx + 1) * (dx + 1) + dy * dy <= 9)
+				dx++;
+			if (!(dx > 1 && dy < -1)) {	// the opening, away from the handle
+				gfx_pixel(x + 11 - dx, y + 4 + dy, c);
+				gfx_pixel(x + 11 + dx, y + 4 + dy, c);
+			}
+		}
+		gfx_fill(x + 1, y + 11, 3, 3, c);
+		break;
+	case UI_ICON_SCAN:	// a magnifier
+		card_circle(x + 6, y + 6, 4, c, false);
+		for (int i = 0; i < 5; i++)
+			gfx_fill(x + 9 + i, y + 9 + i, 2, 2, c);
+		break;
+	case UI_ICON_SATELLITE:	// a satellite: its body, two panels and the antenna
+		gfx_rect(x + 6, y + 4, 5, 6, c);
+		gfx_rect(x + 1, y + 5, 4, 4, c);
+		gfx_hline(x + 2, y + 6, 2, c);
+		gfx_rect(x + 12, y + 5, 4, 4, c);
+		gfx_hline(x + 13, y + 6, 2, c);
+		gfx_fill(x + 7, y + 10, 3, 2, c);
+		gfx_pixel(x + 8, y + 12, c);
+		break;
+	case UI_ICON_PLUS:	// a new row (a contact, a zone, a message)
+		gfx_fill(x + 7, y + 2, 2, 12, c);
+		gfx_fill(x + 2, y + 7, 12, 2, c);
+		break;
 	default:
 		break;
 	}
@@ -4419,17 +4476,27 @@ static void ui_draw_cards(const radio_view_t *v, const ui_state_t *s, const ui_l
 		int ry = y + r * pitch;
 		bool focus = i == l->focus && !(it.flags & UI_ITEM_INFO);
 		bool dim = (it.flags & UI_ITEM_DIM) && gfx_bpp() != 1;
-		color_t fg = dim ? ui_col.line : ui_col.fg;
+		color_t fg = dim ? ui_col.line : (it.flags & UI_ITEM_WARN) ? ui_col.warn : ui_col.fg;
 		color_t dfg = dim ? ui_col.line : ui_col.dim;
 		gfx_fill(3, ry, w - 6, rh, focus ? ui_col.focus_soft : ui_col.panel);
 		gfx_rect(3, ry, w - 6, rh, focus ? ui_col.focus : ui_col.line);
 		gfx_fill(3, ry, 3, rh, focus ? ui_col.focus : ui_col.line);
 		if (it.icon != UI_ICON_NONE) {
-			// Settings: the icon, the label and a chevron
-			card_icon(it.icon, 10, ry + 9, focus ? ui_col.focus : dfg);
+			// Settings and the other menus: the icon, the label, its value under it and a chevron
+			bool two = it.value[0] != 0;
+			int room = w - 6 - 34 - 20;
+			int ty = ry + (rh - (two ? sm->h + tn->h : sm->h)) / 2;
 			char fit[48];
-			gfx_text_fit(sm, it.label, w - 6 - 34 - 20, fit, sizeof fit);
-			gfx_text(sm, 34, ry + (rh - sm->h) / 2, fit, focus ? ui_col.fg : fg);
+			card_icon(it.icon, 10, ry + 9, focus ? ui_col.focus : dfg);
+			if ((it.flags & UI_ITEM_PREVIEW) && !strchr(it.label, TEXT_ALT_OPEN[0]))
+				fit_end(sm, it.label, room, fit, sizeof fit);
+			else
+				gfx_text_fit(sm, it.label, room, fit, sizeof fit);
+			gfx_text(sm, 34, ty, fit, fg);
+			if (two) {
+				gfx_text_fit(tn, it.value, room, fit, sizeof fit);
+				gfx_text(tn, 34, ty + sm->h, fit, dfg);
+			}
 			card_chevron(w - 16, ry + 12, focus ? ui_col.focus : dfg);
 		} else {
 			// Channels: a number badge, the name, the detail and the frequency
