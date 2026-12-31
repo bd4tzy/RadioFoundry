@@ -67,9 +67,9 @@ VFO. It is two frequencies, not the two timeslots of one DMR frequency.
 - Each channel keeps its changes for now (power, squelch, tones, talk target and the like) while the radio goes back
   and forth between them. If you save just the power on one channel, the other channel keeps its
   temporary power setting.
-- The radio has one receiver, so it alternates between A and B. A call on one can be missed while the radio is on the
-  other. A radio with two receivers would hear both and show a call on each channel at once. No radio has that yet
-  ([Radio reference](23-radios.md#dual-watch-on-each-radio)).
+- Most radios have one receiver, so they alternate between A and B, and a call on one can be missed while the radio
+  is on the other. The GD-88 has two: it receives both, shows a call on each channel at once, and both calls play
+  together ([Radio reference](23-radios.md#dual-watch-on-each-radio)).
 - A or B can be a P25, NXDN or YSF channel, but not a trunked P25 channel or a channel outside the radio's bands. On a radio with two receivers, the second
   one doesn't take P25, NXDN or YSF: the radio alternates when the channel not selected is one of those.
 

@@ -1443,6 +1443,9 @@ __attribute__((noinline)) bool ui_dual_tick(const radio_view_t *v, uint32_t now)
 		p->heard = x->heard;
 		p->rssi_dbm = x->rssi_dbm;
 	}
+	// Both receivers heard: the selected pane's call is the one on view (PTT talks to it)
+	if (d->pane[d->sel].rx && d->pane[d->sel].heard)
+		heard = d->sel;
 	if (heard != d->rx) {
 		d->rx = heard;
 		if (heard != UI_DUAL_NONE)

@@ -77,10 +77,11 @@ On a radio without a key for a job, the menus reach it:
 
 ## Dual watch on each radio
 
-[Dual watch](12-scan.md#dual-watch) listens on two channels, A and B. Every radio built today has one receiver, so
-on every radio it is pseudo dual watch: the radio alternates between A and B. A call on one channel can be missed
-while the radio is on the other. A radio with two receivers would hear both and show a call on each at once. The UI is ready for that (`ui_svc_receivers()` above 1), but no radio reports two receivers
-yet, and the core doesn't use them.
+[Dual watch](12-scan.md#dual-watch) listens on two channels, A and B. Most radios built today have one receiver, so
+on them it is pseudo dual watch: the radio alternates between A and B. A call on one channel can be missed while the
+radio is on the other. A radio with two receivers receives both and shows a call on each at once. The GD-88 is such a
+radio: its second SoC receives the other channel, and both calls play, mixed in the speaker. The AT-D578UV's second
+receiver receives both too, but its one speaker path lets the main receiver's calls win.
 
 | Radio | Dual watch | Start | Switch A / B |
 |---|---|---|---|
@@ -100,9 +101,9 @@ A and B can be any channel of any zone, or the VFO ([how the core does it](../sp
 Nothing about this dual watch has been checked on the air on any radio.
 
 The AnyTone AT-D578UV has two receivers. When the other channel is FM, its second receiver stays on it, so dual watch
-hears both channels at once instead of in turn. When it is DMR, the second receiver watches it for a signal, and
-while the selected channel is quiet the radio goes over to decode the call and comes back after it
-([AT-D578UV](#what-the-at-d578uv-lacks-today)).
+receives both channels at once instead of in turn; with one speaker path, the main receiver's audio wins while both
+are active. When it is DMR, the second receiver watches it for a signal, and while the selected channel is quiet the
+radio goes over to decode the call and comes back after it ([AT-D578UV](#what-the-at-d578uv-lacks-today)).
 
 ## The volume bar
 

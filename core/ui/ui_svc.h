@@ -189,11 +189,11 @@ void ui_svc_selected_view(const radio_view_t *v);
 // How many channels the radio hears at once: 1 = dual watch alternates between them (no radio in the tree has more)
 uint8_t ui_svc_receivers(void);
 // On a radio with a receiver per dual watch channel (ui_svc_receivers() > 1): what pane's receiver hears. Both can
-// receive at once; the audio is one of them (heard). False: no receiver of its own (one receiver alternates). v is
-// the radio's view the UI task holds (radio_get_view, not the dual watch mix): the selected pane's call is read from it
+// receive and both can play at once (heard). False: no receiver of its own (one receiver alternates). v is the
+// radio's view the UI task holds (radio_get_view, not the dual watch mix): the selected pane's call is read from it
 typedef struct {
 	bool active;		// a call or a signal now
-	bool heard;		// its audio is the one playing
+	bool heard;		// its audio is on now (both can be)
 	bool dmr;
 	bool group;
 	int16_t rssi_dbm;

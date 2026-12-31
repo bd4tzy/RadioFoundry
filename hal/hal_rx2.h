@@ -36,7 +36,7 @@ typedef struct {
 	bool active;		// a signal (FM: squelch open with the right tone) or a call for us (DMR)
 	bool dmr;		// active is a DMR call
 	bool group;		// ... to a group (else private)
-	bool heard;		// its audio goes to the speaker now (audio(true) and active)
+	bool heard;		// its audio is on now (audio(true) and active). Both receivers' audio can play at once
 	// It only senses its channel: a DMR channel on a receiver with no decoder of its own (one baseband for both). Then
 	// active is a carrier there, and the core moves the main receiver to it to decode, while the selected channel is
 	// quiet (docs/spec/radio-features.md 2.1)
@@ -53,8 +53,9 @@ typedef struct {
 	void (*stop)(void);
 	// Its state now, from the last report (any task; never waits)
 	void (*status)(rx2_status_t *st);
-	// Its received audio to the speaker (true) or muted. The core gives it the speaker while the main receiver is
-	// quiet: the selected channel's calls always win
+	// Its received audio to the speaker (true) or muted. With mixes, the core leaves it on while the radio isn't
+	// transmitting, so both receivers are heard at once; without, the core gives it the speaker only while the main
+	// receiver is quiet (that one's calls always win)
 	void (*audio)(bool on);
 	// Optional, NULL where there is no route: the second SoC's update path (docs/spec/rx2-link.md 4). Send it RX2_STUB,
 	// so it restarts into its BL2's long window, then copy bytes between the PC cable's UART and the link both
@@ -67,6 +68,9 @@ typedef struct {
 	// and its payload. Waits for the whole reply, up to about a second. Returns the reply payload's length in out (its
 	// status first), 0 when it is down or did not answer. One caller at a time (the debug link's task)
 	size_t (*forward)(const uint8_t *req, uint8_t len, uint8_t *out, size_t cap);
+	// The speaker path mixes both receivers' audio (the GD-88's crosspoint): the core leaves audio() on for both at
+	// once. False: one speaker path, and the core lets the main receiver's calls win (the D-578UV)
+	bool mixes;
 } hal_rx2_t;
 
 #endif

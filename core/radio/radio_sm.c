@@ -983,9 +983,11 @@ static void outputs(radio_sm_t *sm)
 		board.radio->rx_open(false);
 	}
 #if CONFIG_DUAL_WATCH
-	// The second receiver has the speaker while the selected channel is quiet: that one's calls always win
+	// The second receiver's audio: on a board that mixes both, it plays alongside the selected channel's (both are
+	// heard when both receive); on one speaker path it has the speaker while the selected channel is quiet. Either
+	// way it is muted while the radio transmits
 	if (board.rx2 != NULL) {
-		int8_t on = (int8_t)(sm->rx2_on && !tx && !(green && !muted));	// a muted APRS carrier doesn't hold it
+		int8_t on = (int8_t)(sm->rx2_on && !tx && (board.rx2->mixes || !(green && !muted)));
 		if (sm->rx2_audio_out != on) {
 			sm->rx2_audio_out = on;
 			board.rx2->audio(on != 0);

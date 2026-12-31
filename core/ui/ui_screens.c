@@ -3850,7 +3850,7 @@ static void dual_activity(const radio_view_t *v, const ui_state_t *s, int y, int
 		y += sm->h;
 		lines--;
 	} else if (d->rx != UI_DUAL_NONE) {
-		// A line per pane receiving, the one heard first; the other (two receivers) says it is muted
+		// A line per pane receiving, the one heard first; with two receivers, one that isn't heard says so
 		for (int k = 0; k < 2 && lines > 0; k++) {
 			uint8_t i = (uint8_t)(k ? !d->rx : d->rx);
 			if (!d->pane[i].rx)
@@ -3858,7 +3858,7 @@ static void dual_activity(const radio_view_t *v, const ui_state_t *s, int y, int
 			sb_init(&b, buf, sizeof buf);
 			sb_str(&b, TR(DUAL_STATE_RECEIVING_ON, "Receiving on "));
 			sb_str(&b, i ? "B" : "A");
-			if (k)
+			if (k && !d->pane[i].heard)
 				sb_str(&b, TR(DUAL_STATE_MUTED, ", muted"));
 			int x = gfx_text(sm, 0, y, buf, ui_col.rx) + sm->w;
 			if (w - x >= 4 * sm->w)

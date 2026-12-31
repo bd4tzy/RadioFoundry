@@ -77,7 +77,7 @@ typedef struct {
 	bool on;
 	bool both;		// the radio hears both at once (two receivers); else it alternates and can miss a call
 	uint8_t sel;		// the selected pane, 0 A or 1 B: PTT transmits on it, keys and quick settings act on it
-	uint8_t rx;		// the pane whose call is heard now, UI_DUAL_NONE (pane[].rx: every pane receiving)
+	uint8_t rx;		// the pane whose call is on view: one heard, the selected one if both are; UI_DUAL_NONE (pane[].rx: every pane receiving)
 	uint8_t last;		// the pane the last call came in on, UI_DUAL_NONE
 	uint32_t last_ms;	// when that call ended
 	bool ended[2];		// a call has ended on pane i since the watch started (or its channel last changed)

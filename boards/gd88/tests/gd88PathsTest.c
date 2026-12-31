@@ -88,6 +88,15 @@ int main(void)
 	// Every mode change kept a path connected
 	CHECK(!mic_gap);
 
+	// Both receivers at once: A's and B's sources both on the speaker output, which sums them
+	gd88_path_speaker(true, false, false);		// A's FM
+	gd88_audio_b(true, false);			// B's FM
+	CHECK((chain & (1ull << src_bit(false, VFO_A))) != 0 && (chain & (1ull << src_bit(false, VFO_B))) != 0);
+	CHECK(level[PIN_SPK_AMP & 0x7F] == 1);
+	gd88_path_speaker(false, false, false);
+	gd88_audio_b(false, false);
+	gd88_path_service(1000);			// past AMP_OFF_MS
+
 	// The broadcast tuner: PTC18 low while it is powered, the amplifier on by the chain's bit alone
 	#define AMP_BITS	((1ull << BIT_AMP) | (1ull << (8u + BIT_AMP)))
 	gd88_path_speaker(true, false, false);

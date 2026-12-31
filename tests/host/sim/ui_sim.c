@@ -2469,7 +2469,7 @@ static void sim_tune(int pane)
 	}
 }
 // receivers:2 makes the radio one with a receiver per dual watch channel; rxa: / rxb: then start a call on A's or
-// B's own receiver (the first call is the one heard), rxaend / rxbend end it
+// B's own receiver (both are heard at once), rxaend / rxbend end it
 static uint8_t sim_receivers = 1;
 static ui_dual_rx_t sim_drx[2];
 uint8_t ui_svc_receivers(void) { return sim_receivers; }
@@ -3872,7 +3872,7 @@ static bool run_token(char *t, char *err, size_t len)
 		ui_dual_rx_t *x = &sim_drx[t[2] == 'b'];
 		memset(x, 0, sizeof *x);
 		x->active = x->dmr = true;
-		x->heard = !sim_drx[t[2] != 'b'].active;
+		x->heard = true;		// both receivers' audio plays at once
 		x->group = kind != 'p';
 		x->src = src;
 		x->dst = dst;

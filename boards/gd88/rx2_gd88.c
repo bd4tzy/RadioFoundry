@@ -55,7 +55,7 @@
 static rx2_main_t link;
 static SemaphoreHandle_t lock;
 static TaskHandle_t task;
-static volatile bool b_speaker;		// the core gave B the speaker (audio())
+static volatile bool b_audio;		// the core has B's audio on (audio())
 
 static void send(const uint8_t *buf, uint16_t len)
 {
@@ -72,9 +72,10 @@ static void give(void)
 	xSemaphoreGive(lock);
 }
 
-// B's audio into A's amplifier, only while B is heard (its squelch open and the speaker its own). With the speaker
-// B's but nothing received there, B mutes its source: an amplifier left on then plays the noise of an undriven line,
-// for as long as dual watch is on
+// B's audio into A's amplifier while it is heard (B's squelch open, or its DMR call playing) and the core has its
+// audio on (audio()); A's own source stays connected too, so the crosspoint mixes both. With its audio on but nothing
+// received, B mutes its source: an amplifier left on then plays the noise of an undriven line, for as long as dual
+// watch is on
 static void route_b(void)
 {
 	rx2_status_t st;
@@ -82,7 +83,7 @@ static void route_b(void)
 	rx2_main_status(&link, &st);
 	bool dmr = link.tune.mode == RADIO_MODE_DMR;
 	give();
-	gd88_audio_b(b_speaker && st.heard, dmr);
+	gd88_audio_b(b_audio && st.heard, dmr);
 }
 
 // After a frame completes, the parser still holds it: RX2_LOG text goes to the log
@@ -209,7 +210,7 @@ static void stop(void)
 	take();
 	rx2_main_stop(&link);
 	give();
-	b_speaker = false;
+	b_audio = false;
 	gd88_audio_b(false, false);
 }
 
@@ -226,7 +227,7 @@ static void audio(bool on)
 	take();
 	rx2_main_audio(&link, on, gd88_radio_volume());
 	give();
-	b_speaker = on;
+	b_audio = on;
 	route_b();
 }
 
@@ -468,4 +469,5 @@ const hal_rx2_t gd88_rx2 = {
 	.bridge = bridge,
 	.restart = restart,
 	.forward = forward,
+	.mixes = true,		// A's crosspoint sums both receivers' sources on one speaker output
 };

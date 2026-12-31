@@ -3364,7 +3364,8 @@ static void r2_status(rx2_status_t *st)
 	st->rssi_dbm = -80;
 }
 static void r2_audio(bool on) { r2.audio = on; }
-static const hal_rx2_t fake_rx2 = { .tune = r2_tune, .stop = r2_stop, .status = r2_status, .audio = r2_audio };
+static const hal_rx2_t fake_rx2 = { .tune = r2_tune, .stop = r2_stop, .status = r2_status, .audio = r2_audio,
+				    .mixes = true };
 
 static void test_dual_rx2(void)
 {
@@ -3389,13 +3390,14 @@ static void test_dual_rx2(void)
 	CHECK(!moved && hw.rx_calls == rx && sm.view.scan == SCAN_DUAL);
 	CHECK(r2.tunes == 1);		// sent again every 2 s, but nothing changed
 
-	// Audio: the second receiver has the speaker while the selected channel is quiet; a signal there takes it
+	// Audio: the second receiver's audio is on through the watch. Both play while both receive; a signal on the
+	// selected channel no longer takes it away
 	r2.active = true;
 	run(50);
 	CHECK(r2.audio);
 	signal_on(0, 146520000, 30, no_tone);
 	run(200);
-	CHECK(sm.view.state == RS_RX && hw.audio && !r2.audio && on_ref(home));
+	CHECK(sm.view.state == RS_RX && hw.audio && r2.audio && on_ref(home));
 	hw.sig[0].hz = 0;
 	run(300);
 	CHECK(r2.audio && !hw.audio);
@@ -3619,7 +3621,7 @@ static void test_dual_rx2_talk(void)
 	dual(home, tone, 0);
 	CHECK(sm.view.rx2 && on_ref(home) && r2.t.rx_hz == 146940000);
 
-	// A call on the second receiver's channel: it has the speaker while the selected channel is quiet
+	// A call on the second receiver's channel: it plays while the selected channel is quiet
 	r2.active = true;
 	run(100);
 	CHECK(r2.audio && !hw.audio && on_ref(home));
