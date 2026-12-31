@@ -1047,8 +1047,8 @@ void aprs_ax25_rx_service(const aprs_radio_t *r, uint32_t now_ms)
 {
 	const hal_afsk_t *h = board.afsk;
 	bool own = rx_by_board();
-	bool want = aprs_s.cfg.rx_on && r->fm_rx && r->rx_hz != 0 && r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) &&
-		    (own || rx_by_stream());
+	bool want = aprs_s.cfg.rx_on && r->fm_rx && !r->fm_busy && r->rx_hz != 0 &&
+		    r->rx_hz == aprs_cfg_freq(&aprs_s.cfg) && (own || rx_by_stream());
 	// The wait only after a refusal: an old rx_retry_ms compared 24.8 days later would read as in the future
 	if (want && !aprs_s.rx_running && (!aprs_s.rx_retry_wait || (int32_t)(now_ms - aprs_s.rx_retry_ms) >= 0)) {
 		aprs_s.rx_peak = 0;

@@ -1965,22 +1965,22 @@ msgstr "Canaux non supportés"
 #: core/ui/ui_menus.c
 msgctxt "HINT_1_8_OPEN_BACK"
 msgid "1-8 open  Back"
-msgstr ""
+msgstr "1-8 ouvrir  Retour"
 
 #: core/ui/ui_menus.c
 msgctxt "HINT_1_9_OPEN_BACK"
 msgid "1-9 open  Back"
-msgstr ""
+msgstr "1-9 ouvrir  Retour"
 
 #: core/ui/ui_menus.c
 msgctxt "HUB_TITLE"
 msgid "Main menu"
-msgstr ""
+msgstr "Menu principal"
 
 #: core/ui/ui_menus.c
 msgctxt "HUB_ITEMS"
 msgid " items"
-msgstr ""
+msgstr " éléments"
 
 #: core/ui/ui_menus.c
 msgctxt "ACT_ROW_TALK_TO"
@@ -2738,6 +2738,11 @@ msgid "Battery saver"
 msgstr "Écono. batterie"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_MDC"
+msgid "MDC"
+msgstr "MDC"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_ROW_TUNE_TO"
 msgid "Tune to this ch"
 msgstr "Aller sur ce canal"
@@ -2776,6 +2781,21 @@ msgstr "Ignoré"
 msgctxt "CHAN_VALUE_SCANNED"
 msgid "Scanned"
 msgstr "Balayé"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_PRESS"
+msgid "Press"
+msgstr "À l'appui"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_RELEASE"
+msgid "Release"
+msgstr "Au relâchement"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_BOTH"
+msgid "Both"
+msgstr "Les deux"
 
 #: core/ui/ui_menus.c core/ui/ui_svc_storage.c
 msgctxt "TOAST_NAME_FIRST"
@@ -3448,6 +3468,16 @@ msgid "Not set"
 msgstr "Non défini"
 
 #: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_MDC_ID"
+msgid "MDC ID"
+msgstr "ID MDC"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_MDC_TONE"
+msgid "MDC release tone"
+msgstr "Tonalité de fin MDC"
+
+#: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_YSF_CALLSIGN"
 msgid "YSF callsign"
 msgstr "Indicatif YSF"
@@ -3496,6 +3526,11 @@ msgstr "Les ID débutent à 1"
 msgctxt "MYID_TOAST_SAVED"
 msgid "DMR ID saved"
 msgstr "ID DMR enregistré"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_TOAST_MDC_SAVED"
+msgid "MDC ID saved"
+msgstr "ID MDC enregistré"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_READ_ONLY"
@@ -3605,7 +3640,7 @@ msgstr "Origine : "
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_VALUE_SOURCE_CHENGHU"
 msgid "Chenghu Association"
-msgstr ""
+msgstr "Association Chenghu"
 
 #: core/ui/ui_menus.c
 msgctxt "ABOUT_LABEL_IMAGE"
@@ -6100,7 +6135,7 @@ msgstr "Occupé"
 #: core/ui/ui_screens.c
 msgctxt "HOME_TX_WORD"
 msgid "Transmitting"
-msgstr ""
+msgstr "Émission"
 
 #: core/ui/ui_screens.c
 msgctxt "HOME_METER_AUDIO"

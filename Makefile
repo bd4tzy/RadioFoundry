@@ -169,6 +169,10 @@ endif
 ifeq ($(CONFIG_APRS),y)
 CORE_DIRS += core/aprs
 endif
+# MDC-1200 (core/mdc, docs/spec/mdc1200.md): the codec, the settings and the decoder
+ifeq ($(CONFIG_MDC),y)
+CORE_DIRS += core/mdc
+endif
 ifeq ($(CONFIG_AIR),y)
 CORE_DIRS += core/air core/fec
 endif

@@ -2887,10 +2887,15 @@ static const ui_scr_def_t chlist_screen = {
 
 enum { CE_NAME, CE_NUMBER, CE_MODE, CE_CODE, CE_RX_DGID, CE_YSF_VOICE, CE_RATE, CE_RX, CE_TX, CE_POWER, CE_RX_ONLY, CE_BW, CE_RX_TONE, CE_TX_TONE, CE_VOX,
        CE_BURST, CE_AES, CE_CC, CE_TS, CE_CONTACT, CE_LIST, CE_ID, CE_DMO, CE_BEEP, CE_ALIAS1, CE_ALIAS2, CE_TOT, CE_SCAN, CE_ECO,
-       CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
+       CE_MDC, CE_ZONES, CE_GO, CE_SHARE, CE_SAVE, CE_SAVE_NEW, CE_COUNT, CE_NONE = 0xFF };
 
 static channel_t ced_ch;		// what the screen shows (the working copy when editing)
 static uint16_t ced_num;		// its number, 0 = no such channel
+#if CONFIG_MDC
+// The channel's MDC-1200 mode (docs/spec/mdc1200.md 4), kept in the settings area, not in the channel record: the
+// stored one, the one the editor holds, and the one the last write sent
+static uint8_t ced_mdc, ced_mdc_orig, ced_mdc_written;
+#endif
 #if CONFIG_CHANNEL_EDIT
 static uint16_t ced_src;		// the stored channel it was read from (a copy's source), 0 = none (the VFO)
 #endif
@@ -3089,6 +3094,10 @@ static bool ced_changed(uint8_t r)
 	}
 	if (r >= CE_ZONES)
 		return false;
+#if CONFIG_MDC
+	if (r == CE_MDC)
+		return ced_mdc != ced_mdc_orig;
+#endif
 #if CONFIG_DMR_AES
 	if (r == CE_AES)
 		return ced_ch.kind != ced_orig.kind || ced_ch.system != ced_orig.system || ced_ch.aes_ref != ced_orig.aes_ref;
@@ -3231,6 +3240,14 @@ static void ced_build(void)
 	for (uint8_t r = 0; r < CE_COUNT; r++) {
 		if (r == CE_AES && (!CONFIG_DMR_AES || (!ced_keys_available && ced_ch.kind != CODEPLUG_KIND_DMR_AES) || !dmr || into || (ced_ch.kind && ced_ch.kind != CODEPLUG_KIND_DMR_AES)))
 			continue;
+		if (r == CE_MDC && !CONFIG_MDC)
+			continue;
+#if CONFIG_MDC
+		// MDC-1200 is for a normal FM channel: not a digital one, and not a listen band (AM or the broadcast receiver,
+		// where there is no FM audio to decode). Copy here takes the source's key with its zone write: not offered
+		if (r == CE_MDC && (dmr || air || listen || into))
+			continue;
+#endif
 		bool fm_only = r == CE_BW || r == CE_RX_TONE || r == CE_TX_TONE || r == CE_VOX || r == CE_BURST;
 		bool dmr_only = r >= CE_CC && r <= CE_ALIAS2;
 		bool tone = r == CE_RX_TONE || r == CE_TX_TONE;
@@ -3284,6 +3301,9 @@ static void chinfo_enter(void)
 		zone_copy_name(name, ced_ch.name);
 		strcpy(ced_ch.name, name);
 		ced_orig = ced_ch;
+#if CONFIG_MDC
+		ced_mdc = ced_mdc_orig = ui_svc_channel_mdc(ced_src);
+#endif
 		return;
 	}
 	ced_new = ced_new || ced_into;
@@ -3294,6 +3314,9 @@ static void chinfo_enter(void)
 		ced_from_view();
 		ced_air_read(ced_src, &cv->ch);
 		ced_orig = ced_ch;
+#if CONFIG_MDC
+		ced_mdc = ced_mdc_orig = ui_svc_channel_mdc(ced_src);
+#endif
 		return;
 	}
 	ced_src = ced_num;
@@ -3303,6 +3326,9 @@ static void chinfo_enter(void)
 	ced_air_read(ced_num, &ced_ch);
 #if CONFIG_CHANNEL_EDIT
 	ced_orig = ced_ch;
+#endif
+#if CONFIG_MDC
+	ced_mdc = ced_mdc_orig = ui_svc_channel_mdc(ced_num);
 #endif
 }
 
@@ -3448,7 +3474,8 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 		TRN(CHAN_LABEL_DIRECT_MODE, "Direct mode"), TRN(CHAN_LABEL_TALK_PERMIT_BEEPS, "Talk permit beeps"),
 		TRN(CHAN_LABEL_TALKER_ALIAS_TS1, "Talker alias TS1"),
 		TRN(CHAN_LABEL_TALKER_ALIAS_TS2, "Talker alias TS2"), TRN(CHAN_LABEL_TX_TIMEOUT, "TX time-out"),
-		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"), TRN(TITLE_ZONES, "Zones"),
+		TRN(WORD_SCAN, "Scan"), TRN(LABEL_BATTERY_SAVER, "Battery saver"), TRN(CHAN_LABEL_MDC, "MDC"),
+		TRN(TITLE_ZONES, "Zones"),
 		TRN(CHAN_ROW_TUNE_TO, "Tune to this ch"), TRN(SHARE_ROW_CHANNEL_TO, GLYPH_SHARE " Share channel to..."),
 		TRN(ROW_SAVE, "Save"), TRN(CHAN_ROW_SAVE_AS_NEW, "Save as new channel") };
 	const channel_t *ch = &ced_ch;
@@ -3643,6 +3670,15 @@ static void chinfo_item(uint16_t i, ui_item_t *it)
 	case CE_ECO:
 		sb_onoff(&b, !ch->no_eco);
 		break;
+#if CONFIG_MDC
+	case CE_MDC: {
+		// Off, on the press, on the release, or both (docs/spec/mdc1200.md 4)
+		static const tr_id_t modes[] = { TRN(VALUE_OFF, "Off"), TRN(MDC_MODE_PRESS, "Press"),
+			TRN(MDC_MODE_RELEASE, "Release"), TRN(MDC_MODE_BOTH, "Both") };
+		sb_str(&b, tr(modes[(uint32_t)(editing ? ced_val_or(ced_mdc) : ced_mdc) & 3u]));
+		break;
+	}
+#endif
 	case CE_ZONES:
 		sb_chinfo_zones(&b, ced_num);
 		break;
@@ -3707,7 +3743,14 @@ static bool ced_write(uint16_t num, bool as_new)
 	     ced_air_changed(CE_RATE)))
 		return ui_svc_write_channel_air(num, &ced_ch, ced_src, &ced_air);
 #endif
+#if CONFIG_MDC
+	// A channel that isn't a plain FM one keeps no mode: the key goes when its mode does (the radio ignores it there)
+	ced_mdc_written = ced_ch.mode == RADIO_MODE_FM && ced_ch.kind == CODEPLUG_KIND_NONE &&
+			  !radio_listen_band(ced_ch.rx_hz) ? ced_mdc : 0;
+	return ui_svc_write_channel_mdc(num, &ced_ch, ced_src, (int8_t)ced_mdc_written);
+#else
 	return ui_svc_write_channel(num, &ced_ch, ced_src);
+#endif
 }
 
 static void ced_save(bool as_new)
@@ -3745,6 +3788,9 @@ static void ced_save(bool as_new)
 	ced_orig = ced_ch;
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 	ced_air_orig = ced_air;
+#endif
+#if CONFIG_MDC
+	ced_mdc = ced_mdc_orig = ced_mdc_written;
 #endif
 	sbuf_t b;
 	sb_init(&b, msg, sizeof msg);
@@ -3802,6 +3848,11 @@ static void ced_spin(int dir)
 		ced_val += dir * CE_TOT_STEP;
 		ced_val = ced_val < 0 ? 0 : ced_val > CE_TOT_MAX ? CE_TOT_MAX : ced_val;
 		break;
+#if CONFIG_MDC
+	case CE_MDC:
+		ced_val = (ced_val + dir + 4) % 4;
+		break;
+#endif
 	case CE_RX_TONE:
 	case CE_TX_TONE:
 		if (ced_len > 0)
@@ -3970,6 +4021,11 @@ static void ced_commit(void)
 		}
 		c->tot_s = (uint16_t)ced_val;
 		break;
+#if CONFIG_MDC
+	case CE_MDC:
+		ced_mdc = (uint8_t)ced_val;
+		break;
+#endif
 	case CE_RX_TONE:
 	case CE_TX_TONE:
 		if (ced_typed_tone(&ced_tone)) {
@@ -4109,6 +4165,13 @@ static void chinfo_select(uint16_t i, bool hold)
 		ced_val = r == CE_CC ? c->color_code : c->tot_s;
 		ced_typed = false;
 		break;
+#if CONFIG_MDC
+	case CE_MDC:
+		ced_edit = r;
+		ced_val = ced_mdc;
+		ced_typed = false;
+		break;
+#endif
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 	case CE_CODE:
 		ced_edit = r;
@@ -5252,6 +5315,9 @@ enum {
 #if CONFIG_DMR
 	MY_ID,
 #endif
+#if CONFIG_MDC
+	MY_MDC_ID, MY_MDC_SIDETONE,
+#endif
 	MY_NAME, MY_BOOT1, MY_BOOT2,
 #if CONFIG_YSF
 	MY_YSF_CALL, MY_RID,	// read only: what YSF sends about this radio (docs/spec/ysf.md 6)
@@ -5272,6 +5338,15 @@ static uint8_t dmr_id_len;		// digits typed
 static bool dmr_id_editing;
 static uint32_t dmr_id_saved, dmr_id_serial;	// the ID just saved, shown until the codeplug's serial moves on
 #endif
+#if CONFIG_MDC
+// The radio's MDC-1200 unit ID, typed in hex (docs/spec/mdc1200.md 4): a digit appends, the knob steps the last digit
+// through 0-F as the channel editor's NAC, BACK takes the last digit back
+static uint16_t mdc_id_value;
+static uint8_t mdc_id_len;		// hex digits typed
+static bool mdc_id_editing;
+static uint16_t mdc_id_saved;
+static uint32_t mdc_id_serial;		// the ID just saved, shown until the codeplug's serial moves on
+#endif
 
 static uint16_t dmr_id_count(void) { return MY_COUNT; }
 #if DATA_IDS
@@ -5286,6 +5361,9 @@ void ui_menus_save_failed(void)
 	my_text_row = MY_COUNT;		// the stored name shows again
 #if CONFIG_DMR
 	dmr_id_saved = 0;
+#endif
+#if CONFIG_MDC
+	mdc_id_saved = 0;
 #endif
 #if DATA_IDS
 	ds_forget();
@@ -5311,6 +5389,30 @@ static void dmr_id_item(uint16_t i, ui_item_t *it)
 		} else {
 			sb_str(&b, TR(VALUE_NOT_SET, "Not set"));	// DMR transmit is refused until there is one
 		}
+		return;
+	}
+#endif
+#if CONFIG_MDC
+	if (i == MY_MDC_ID) {
+		// Four hexadecimal digits, as a Motorola console shows a unit (docs/spec/mdc1200.md 6)
+		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_MDC_ID, "MDC ID"));
+		uint16_t v = mdc_id_editing ? mdc_id_value : mdc_id_saved != 0 && codeplug_serial() == mdc_id_serial ?
+			     mdc_id_saved : (uint16_t)ui_svc_setting_get(UI_SET_MDC_ID);
+		if (mdc_id_editing) {
+			if (mdc_id_len > 0)
+				sb_hex(&b, v, mdc_id_len);
+			sb_chr(&b, '_');
+			it->flags |= UI_ITEM_EDIT;
+		} else if (v != 0) {
+			sb_hex(&b, v, 4);
+		} else {
+			sb_str(&b, TR(VALUE_NOT_SET, "Not set"));	// no burst goes out; what is heard still shows
+		}
+		return;
+	}
+	if (i == MY_MDC_SIDETONE) {
+		str_copy(it->label, sizeof it->label, TR(MYID_LABEL_MDC_TONE, "MDC release tone"));
+		sb_onoff(&b, ui_svc_setting_get(UI_SET_MDC_SIDETONE) != 0);
 		return;
 	}
 #endif
@@ -5421,6 +5523,32 @@ static void dmr_id_save(void)
 }
 #endif
 
+#if CONFIG_MDC
+static void mdc_id_begin(void)
+{
+	mdc_id_editing = true;
+	mdc_id_len = 0;
+	mdc_id_value = 0;
+}
+
+static void mdc_id_finish(void)
+{
+	if (mdc_id_len == 0) {
+		mdc_id_editing = false;	// nothing typed: as it was
+		return;
+	}
+	mdc_id_editing = false;
+	uint32_t serial = codeplug_serial();
+	if (!ui_svc_setting_set(UI_SET_MDC_ID, (int32_t)mdc_id_value)) {
+		ui_toast(TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+		return;
+	}
+	mdc_id_saved = mdc_id_value;
+	mdc_id_serial = serial;
+	ui_toast(TR(MYID_TOAST_MDC_SAVED, "MDC ID saved"));
+}
+#endif
+
 static void dmr_id_select(uint16_t i, bool hold)
 {
 	(void)hold;
@@ -5430,6 +5558,22 @@ static void dmr_id_select(uint16_t i, bool hold)
 			dmr_id_save();
 		else
 			dmr_id_begin();
+		return;
+	}
+#endif
+#if CONFIG_MDC
+	if (i == MY_MDC_ID) {
+		if (mdc_id_editing)
+			mdc_id_finish();
+		else
+			mdc_id_begin();
+		return;
+	}
+	if (i == MY_MDC_SIDETONE) {
+		bool on = ui_svc_setting_get(UI_SET_MDC_SIDETONE) == 0;
+		ui_toast(ui_svc_setting_set(UI_SET_MDC_SIDETONE, on) ? TR(TOAST_SAVED, "Saved") :
+			TR(TOAST_SAVE_FAILED, "Couldn't save: try again"));
+		ui_dirty();
 		return;
 	}
 #endif
@@ -5458,8 +5602,8 @@ static void dmr_id_select(uint16_t i, bool hold)
 
 static bool dmr_id_key(const input_event_t *ev)
 {
-#if CONFIG_DMR
 	bool press = ev->gesture == GESTURE_PRESS || ev->gesture == GESTURE_LONG;
+#if CONFIG_DMR
 	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press && ui_frame()->focus == MY_ID) {
 		if (!dmr_id_editing)
 			dmr_id_begin();
@@ -5474,23 +5618,59 @@ static bool dmr_id_key(const input_event_t *ev)
 		ui_dirty();
 		return true;
 	}
-	if (!dmr_id_editing)
-		return false;
-	if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
-		if (dmr_id_len > 0) {
-			dmr_id_len--;
-			dmr_id_value /= 10u;	// takes the last digit back
-		} else {
-			dmr_id_editing = false;
+	if (dmr_id_editing) {
+		if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
+			if (dmr_id_len > 0) {
+				dmr_id_len--;
+				dmr_id_value /= 10u;	// takes the last digit back
+			} else {
+				dmr_id_editing = false;
+			}
+			ui_dirty();
+			return true;
 		}
-		ui_dirty();
+		// Another row while typing: the ID typed so far is dropped, as BACK with none typed
+		if (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN || ev->action == ACT_ENC_STEP)
+			dmr_id_editing = false;
+	}
+#endif
+#if CONFIG_MDC
+	if (ev->action >= ACT_DIGIT_0 && ev->action <= ACT_DIGIT_9 && press && ui_frame()->focus == MY_MDC_ID) {
+		if (!mdc_id_editing)
+			mdc_id_begin();
+		if (mdc_id_len < 4) {	// four hex digits hold the ID
+			mdc_id_value = (uint16_t)(mdc_id_value * 16u + (uint16_t)(ev->action - ACT_DIGIT_0));
+			mdc_id_len++;
+			ui_dirty();
+		}
 		return true;
 	}
-	// Another row while typing: the ID typed so far is dropped, as BACK with none typed
-	if (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN || ev->action == ACT_ENC_STEP)
-		dmr_id_editing = false;
+	if (mdc_id_editing) {
+		int dir = ev->action == ACT_NAV_UP ? 1 : ev->action == ACT_NAV_DOWN ? -1 :
+			ev->action == ACT_ENC_STEP ? (ev->value > 0 ? 1 : -1) : 0;
+		if (dir != 0 && mdc_id_len > 0) {
+			// The last hex digit steps through 0-F: the keys type 0-9 only
+			int d = ((int)(mdc_id_value & 0xFu) + dir + 16) % 16;
+			mdc_id_value = (uint16_t)((mdc_id_value & 0xFFF0u) | (uint16_t)d);
+			ui_dirty();
+			return true;
+		}
+		if (ev->action == ACT_BACK && ev->gesture == GESTURE_PRESS) {
+			if (mdc_id_len > 0) {
+				mdc_id_len--;
+				mdc_id_value >>= 4;	// takes the last digit back
+			} else {
+				mdc_id_editing = false;
+			}
+			ui_dirty();
+			return true;
+		}
+		if (ev->action == ACT_NAV_UP || ev->action == ACT_NAV_DOWN || ev->action == ACT_ENC_STEP ||
+		    ev->action == ACT_NAV_LEFT || ev->action == ACT_NAV_RIGHT)
+			mdc_id_editing = false;
+	}
 #else
-	(void)ev;
+	(void)press;
 #endif
 	return false;
 }
@@ -5500,6 +5680,10 @@ static void dmr_id_enter(void)
 #if CONFIG_DMR
 	dmr_id_editing = false;
 	dmr_id_saved = 0;
+#endif
+#if CONFIG_MDC
+	mdc_id_editing = false;
+	mdc_id_saved = 0;
 #endif
 }
 

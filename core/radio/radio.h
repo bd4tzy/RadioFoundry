@@ -143,6 +143,10 @@ typedef struct {
 	uint8_t sfr_cwid;	// our SFR repeater's CW ID interval: 0 off, 1 5 min, 2 10, 3 15, 4 30 (CONFIG_SFR)
 	// Broadcast FM (CONFIG_BCAST_FM)
 	uint8_t bcast_step;	// the VFO's automatic step there: RADIO_BCAST_STEP_200_ODD or RADIO_BCAST_STEP_100
+	// MDC-1200 (CONFIG_MDC; docs/spec/mdc1200.md 4): the radio's unit ID, four hex digits, 0 = none, and the sidetone
+	// after the release burst. A channel's mode is its own (codeplug/codeplug_kv.h CODEPLUG_KEY_MDC_MODE)
+	uint16_t mdc_id;
+	bool mdc_sidetone;
 } radio_settings_t;
 
 // radio_settings_t.bcast_step: 200 kHz between the odd tenths (88.1, 88.3 MHz: the broadcast channels of the
@@ -577,6 +581,13 @@ typedef struct {
 	bool bcast;
 	bool bcast_fault;
 	uint32_t bcast_khz;		// what the receiver reports it is tuned to, for the debug link (0 = not playing)
+#if CONFIG_MDC
+	// MDC-1200 (docs/spec/mdc1200.md 5): the last burst heard on this FM channel, and what one from here carries
+	uint16_t mdc_src;		// the unit ID it carried, 0 = none
+	uint32_t mdc_ms;		// hal_millis() of it | 1 (1 = at start-up, as the calls' last_ms), 0 = none
+	uint16_t mdc_own;		// what a press or release burst here carries, 0 = none (the TX screen shows it)
+	uint8_t mdc_sending;		// 1 a press burst plays now, 2 a release burst, 0 none
+#endif
 #if CONFIG_DMR
 	radio_dmr_view_t dmr;
 #endif

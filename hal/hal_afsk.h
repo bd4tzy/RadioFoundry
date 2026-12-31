@@ -43,6 +43,11 @@ typedef struct {
 	bool (*tx_busy)(void);
 	// Stop (early or after the end) and give the transmitter its microphone back; the core unkeys after this
 	void (*tx_stop)(void);
+	// Optional (NULL when the board has none): send what gen makes instead of a tone sequence, until gen returns 0.
+	// gen fills up to n samples of signed 16-bit PCM, full scale, and runs in the board's timer interrupt: fixed work,
+	// no blocking. level 0-100 sets the deviation as tx_start's does. MDC-1200 plays its burst this way
+	// (docs/spec/mdc1200.md 5). Same rules as tx_start otherwise
+	bool (*tx_gen_start)(uint16_t (*gen)(int16_t *out, uint16_t n, void *ctx), void *ctx, uint8_t level);
 	// Optional: false when the radio can't send AFSK now (a part fitted without the tone path), checked before the
 	// core keys up, so a refusal never leaves a bare carrier. NULL: always ready
 	bool (*tx_ready)(void);

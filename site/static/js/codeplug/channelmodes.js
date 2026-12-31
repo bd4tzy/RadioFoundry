@@ -20,8 +20,8 @@ import { getName, putName } from "./fields.js";
 import { KINDS, kindRow, typeRow, radioRuns } from "./modes.js";
 import { u16, u32, put16, put32, sameBytes, sameValue, nameCheck } from "./modebytes.js";
 
-export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00, traffic: 0x1900 };
-export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, traffic: 1024, name: 16 };
+export const MODE_KEY = { system: 0x0100, entry: 0x0200, secret: 0x0300, tag: 0x0400, setting: 0x0A00, mdc: 0x0B00, traffic: 0x1900 };
+export const MODE_LIMITS = { systems: 255, entries: 256, tags: 1024, mdc: 1024, traffic: 1024, name: 16 };
 export const TAG = { tx: 0x01, baseOwn: 0x02, fallback: 0x04, reserved: 0x08 };
 export const SYS = { needsKey: 0x01, tx: 0x02 };
 export const SHARE = { off: 0, identity: 1, whole: 2 };
@@ -88,6 +88,16 @@ function fallbackRef(m, n, check) {
 	return c && nameCheck(c.name) === check ? c : n;
 }
 
+// A channel's MDC-1200 mode from the settings area (mdc1200.md 4), 0 for absent or a value the editor can't take
+// (codeplug-settings.md 3.1: a scalar that is empty, too long or outside the range reads as absent)
+function channelMdc(entries, number) {
+	const v = getValue(entries, MODE_KEY.mdc + number - 1);
+	if (!v || v.length === 0 || v.length > 8) return 0;
+	let n = 0;
+	for (let i = 0; i < v.length; i++) n += v[i] * 2 ** (8 * i);
+	return n <= 3 ? n : 0;
+}
+
 function decodeEntry(s, e, raw) {
 	const cls = typeRow(s.type)?.module.classes.find((x) => x.cls === e.cls);
 	const out = { cls: e.cls, group: e.group, control: (e.flags & 1) !== 0, flags: e.flags & ~1 };
@@ -148,6 +158,8 @@ export function decodeModes(m, b) {
 		});
 		for (const [k, bit] of Object.entries(mod?.flags ?? {})) c[k] = (t.flags & bit) !== 0;
 	}
+	// MDC-1200: a key of its own per channel, read for every channel; 0 is off
+	for (const c of m.channels) c.mdc = channelMdc(entries, c.number);
 	// fallbacks name channels: resolved once every channel has its kind
 	for (const c of m.channels) {
 		const t = c.kind ? decodeTag(c.tagRaw) : null;
@@ -231,16 +243,18 @@ export function setKind(m, c, kind, mode = "dmr") {
 		}
 		c.kind = 0;
 		c.mode = mode;
-		return;
+	} else {
+		if (c.kind === kind) return;
+		const mod = kindRow(kind).module;
+		const tx = c.kind ? c.tagTx : !c.rxOnly;
+		setKind(m, c, 0);
+		Object.assign(c, { kind, system: null, tagTx: mod.defaultTx && tx, baseOwn: false, fallback: null, params: mod.newParams(), tagRaw: null });
+		for (const k of Object.keys(mod.flags ?? {})) c[k] = false;
+		if (mod.systemType && !mod.optionalSystem) c.system = m.systems.find((s) => s.type === mod.systemType) ?? null;
+		Object.assign(c, standIn(m, c));
 	}
-	if (c.kind === kind) return;
-	const mod = kindRow(kind).module;
-	const tx = c.kind ? c.tagTx : !c.rxOnly;
-	setKind(m, c, 0);
-	Object.assign(c, { kind, system: null, tagTx: mod.defaultTx && tx, baseOwn: false, fallback: null, params: mod.newParams(), tagRaw: null });
-	for (const k of Object.keys(mod.flags ?? {})) c[k] = false;
-	if (mod.systemType && !mod.optionalSystem) c.system = m.systems.find((s) => s.type === mod.systemType) ?? null;
-	Object.assign(c, standIn(m, c));
+	// MDC-1200 is for a plain FM channel (mdc1200.md 4): another mode leaves none
+	if (c.kind || c.mode !== "fm") c.mdc = 0;
 }
 
 export function newSystem(m, type, name) {
@@ -429,6 +443,17 @@ export function modeEntries(m, entries, baseNames = () => new Map(), sizing = fa
 		const sys = c.system == null ? 0xFF : (typeof c.system === "number" ? c.system : c.system.number) - 1;
 		set(key, encodeTag({ kind: c.kind, system: sys & 0xFF, check: nameCheck(c.name), flags, fbChan: fb.chan, fbCheck: fb.check, params }));
 	}
+
+	// MDC-1200 channel modes (mdc1200.md 4): one key per channel, off (0) has none. A key for a channel the model
+	// doesn't have is removed; a channel the editor doesn't offer the setting on keeps none
+	const mdc = new Map();
+	for (const c of m.channels) {
+		if (c.number && !c.kind && c.mode === "fm" && c.mdc >= 1 && c.mdc <= 3) mdc.set(MODE_KEY.mdc + c.number - 1, c.mdc);
+	}
+	for (const e of out.filter((x) => inFamily(x.key, MODE_KEY.mdc, MODE_LIMITS.mdc))) {
+		if (!mdc.has(e.key)) del(e.key);
+	}
+	for (const [key, mode] of mdc) set(key, Uint8Array.of(mode));
 
 	// The kinds' radio-wide records: written when a field changed; none when the module says so
 	for (const k of KINDS) {

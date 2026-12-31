@@ -2500,6 +2500,20 @@ static void air_call_line(const air_call_t *c, const font_t *f, int y)
 }
 #endif
 
+#if CONFIG_MDC
+// The unit that keyed an MDC-1200 burst on this FM channel within the last 15 s (docs/spec/mdc1200.md 6), as the
+// caller for a while, as a digital call is. False: none
+static bool mdc_caller(const radio_view_t *v, const ui_state_t *s, uint16_t *id)
+{
+	if (v->am || v->bcast || v->ch.mode != RADIO_MODE_FM || v->mdc_src == 0 || v->mdc_ms == 0 ||
+	    (uint32_t)(s->now_ms - v->mdc_ms) >= 15000u) {
+		return false;
+	}
+	*id = v->mdc_src;
+	return true;
+}
+#endif
+
 static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 {
 	const ui_layout_t *L = &ui_layout;
@@ -2544,6 +2558,18 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			break;
 		}
 #endif
+#if CONFIG_MDC
+		{
+			uint16_t id;
+			if (mdc_caller(v, s, &id)) {
+				sb_init(&b, buf, sizeof buf);
+				sb_str(&b, "MDC ID ");
+				sb_hex(&b, id, 4);
+				gfx_text(sm, 0, y2, buf, ui_col.fg);
+				break;
+			}
+		}
+#endif
 		gfx_text(sm, 0, y2, squelch_held_open(v) ? TR(ACTIVITY_STATE_SQUELCH_OPEN, "Squelch open") :
 			TR(STATE_RECEIVING, "Receiving"), ui_col.rx);
 		break;
@@ -2567,6 +2593,16 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 				gfx_text(sm, 0, y2, buf, ui_col.fg);
 				break;
 			}
+#if CONFIG_MDC
+			if (v->mdc_sending != 0 && v->mdc_own != 0) {
+				// The MDC-1200 burst going out with this transmission (docs/spec/mdc1200.md 6): what the far
+				// end decodes
+				sb_str(&b, "MDC ID ");
+				sb_hex(&b, v->mdc_own, 4);
+				gfx_text(sm, 0, y2, buf, ui_col.fg);
+				break;
+			}
+#endif
 			if (v->tot_s) {
 				uint32_t el = v->tx_elapsed_ms / 1000u;
 				sb_mmss(&b, el < v->tot_s ? v->tot_s - el : 0);
@@ -2626,7 +2662,20 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 #if CONFIG_APRS_RX
 		{
 			aprs_view_t aprs_v;
-			if (ui_svc_aprs_view(&aprs_v) && aprs_v.last_msg_ms != 0 &&
+			bool mdc = false;
+#if CONFIG_MDC
+			uint16_t mdc_id;
+			if (mdc_caller(v, s, &mdc_id)) {
+				// Just keyed an MDC-1200 burst: who, and how long ago (docs/spec/mdc1200.md 6)
+				sb_str(&b, "MDC ID ");
+				sb_hex(&b, mdc_id, 4);
+				sb_str(&b, " ");
+				sb_age(&b, s->now_ms - v->mdc_ms);
+				mdc = true;
+			}
+#endif
+			if (mdc) {
+			} else if (ui_svc_aprs_view(&aprs_v) && aprs_v.last_msg_ms != 0 &&
 			    (v->last_rx_ms == 0 || aprs_v.last_msg_ms + 2000u >= v->last_rx_ms)) {
 				sb_str(&b, TR(APRS_ACTIVITY_LAST_MSG, "APRS: "));
 				sb_str(&b, aprs_v.last_msg_from);
@@ -2640,7 +2689,20 @@ static void draw_activity(const radio_view_t *v, const ui_state_t *s)
 			}
 		}
 #else
-		if (v->last_rx_ms) {
+		bool mdc = false;
+#if CONFIG_MDC
+		uint16_t mdc_id;
+		if (mdc_caller(v, s, &mdc_id)) {
+			// Just keyed an MDC-1200 burst: who, and how long ago (docs/spec/mdc1200.md 6)
+			sb_str(&b, "MDC ID ");
+			sb_hex(&b, mdc_id, 4);
+			sb_str(&b, " ");
+			sb_age(&b, s->now_ms - v->mdc_ms);
+			mdc = true;
+		}
+#endif
+		if (mdc) {
+		} else if (v->last_rx_ms) {
 			sb_str(&b, TR(ACTIVITY_BODY_LAST, "Last activity "));
 			sb_age(&b, s->now_ms - v->last_rx_ms);
 		} else {

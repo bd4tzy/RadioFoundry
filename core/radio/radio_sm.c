@@ -61,7 +61,10 @@
 #include "dmr/dmr_data_api.h"	// dmr_sms_format_t
 #include "position/nmea.h"	// DMR APRS positions heard (data_position)
 #endif
-#include "radio/radio_keys.h"	// the codeplug settings area's keys: tones, data service
+#include "radio/radio_keys.h"	// the codeplug settings area's keys: tones, data service, MDC
+#if CONFIG_MDC
+#include "radio/fm_audio.h"	// the FM receive audio the MDC decoder drains (docs/spec/mdc1200.md 6)
+#endif
 #if CONFIG_DMR_EMERGENCY
 #include "dmr/dmr_emergency.h"
 #endif
@@ -162,6 +165,11 @@ static const uint32_t vfo_start_hz[] = { 146520000, 145500000, 446000000, 433500
 // Used ahead of their definitions by the emergency and trunking code
 static void ptt_down(radio_sm_t *sm, uint32_t now_ms);
 static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms);
+#if CONFIG_MDC
+static bool mdc_burst_start(radio_sm_t *sm, bool release);
+static void mdc_poll(radio_sm_t *sm, uint32_t now_ms);
+static void fm_unkey(radio_sm_t *sm, bool keyed, uint32_t now_ms);
+#endif
 
 #if CONFIG_DMR_TRUNK
 // The engine and the system it runs, in plain RAM (radio_sm_t sits in the CPU-only RAM, which is full on some radios)
@@ -403,14 +411,25 @@ static bool sig_apply(radio_settings_t *s)
 
 static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms);
 
+#if CONFIG_MDC
+// The MDC-1200 keys over s->mdc_*, the radio's own copy: true if one changed it
+static bool mdc_apply(radio_settings_t *s)
+{
+	return codeplug_keys_apply(radio_mdc_rows, RADIO_MDC_ROWS_N, s);
+}
+#endif
+
 static void kv_load(radio_sm_t *sm, uint32_t now_ms)
 {
 	kv_seen = codeplug_kv_serial();
-	bool sig = false;
+	bool sig = false, mdc = false;
 #if CONFIG_SIG_TONES
 	sig = sig_apply(&sm->set);
 #endif
-	if (tones_apply(&sm->set) || sig) {
+#if CONFIG_MDC
+	mdc = mdc_apply(&sm->set);
+#endif
+	if (tones_apply(&sm->set) || sig || mdc) {
 		changed(sm);	// published with the settings (radio_get_settings): the menu shows it
 		radio_to_settings(&sm->set, now_ms);	// the radio's own copy follows the key
 	}
@@ -6808,6 +6827,9 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_APRS_AFSK
 	r.can_rf = aprs_can_start(sm);
 	r.fm_rx = sm->aprs_phase == APRS_RF_OFF && fm_hears(sm) && sm->view.state != RS_TX;
+#if CONFIG_MDC
+	r.fm_busy = fm_audio_active();	// the MDC decoder drains the same audio
+#endif
 	r.rx_hz = sm->view.ch.rx_hz;
 #endif
 #if CONFIG_DMR
@@ -6829,6 +6851,138 @@ static void aprs_poll(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
+#if CONFIG_MDC
+// --- MDC-1200 (docs/spec/mdc1200.md): the channel's setting, the burst a transmission keys, and the ID it hears ---
+//
+// The radio has one unit ID (Settings > My radio, the codeplug key CODEPLUG_KEY_MDC_ID); a channel's mode says whether
+// a burst goes out at the press, at the release, or both (CODEPLUG_KEY_MDC_MODE, a byte per channel). A burst heard on
+// an FM channel shows the sender's ID; it is decoded from the same FM receive audio the APRS demodulator uses, so the
+// two never listen at once (aprs_ax25_rx_service backs off while this runs, and this while APRS listens)
+#define MDC_FM_LEVEL	50u	// the burst's deviation: the AFSK path's nominal level, about 3 kHz peak
+#define MDC_FM_LEAD_MS	400u	// a silent carrier first: the far receiver's mute has to open on it
+
+// The channel's mode and what a burst from here carries, read when the channel or the keys change
+static void mdc_load(radio_sm_t *sm)
+{
+	static uint16_t ch_seen;
+	static uint16_t id_seen;
+	static uint8_t serial_seen = 0xFF;
+	uint8_t serial = codeplug_kv_serial();
+	uint16_t n = sm->view.channel_number;
+	if (n == ch_seen && serial == serial_seen && sm->set.mdc_id == id_seen) {
+		return;
+	}
+	ch_seen = n;
+	id_seen = sm->set.mdc_id;
+	serial_seen = serial;
+	sm->mdc_mode = 0;
+	sm->view.mdc_own = 0;
+	if (n == 0 || sm->view.ch.mode != RADIO_MODE_FM) {
+		return;		// an MDC burst is an FM thing
+	}
+	uint8_t v[CODEPLUG_KV_SCALAR];
+	int len = codeplug_kv_get((uint16_t)(CODEPLUG_KEY_MDC_MODE + n - 1u), v, sizeof v);
+	uint32_t mode;
+	// a value the reader can't take reads as absent (codeplug-settings.md 3.1): empty, too long, or not 0-3
+	if (len > 0 && codeplug_kv_uint(v, len, &mode) && mode <= 3u) {
+		sm->mdc_mode = (uint8_t)mode;
+	}
+	// What a burst from here carries, for the transmit screen. None while the channel's setting is off, as no burst
+	// goes out then
+	sm->view.mdc_own = sm->mdc_mode != 0 ? sm->set.mdc_id : 0;
+	changed(sm);
+}
+
+static uint16_t mdc_gen_fn(int16_t *out, uint16_t n, void *ctx)
+{
+	return mdc_gen_samples((mdc_gen_t *)ctx, out, n);
+}
+
+// A burst to key: the radio's one ID; the channel's mode says whether it goes out at the press or at the release. False
+// when this transmission sends none (not FM, no ID, the path busy)
+static bool mdc_burst_start(radio_sm_t *sm, bool release)
+{
+	uint16_t id = sm->set.mdc_id;
+	if (id == 0 || sm->view.ch.mode != RADIO_MODE_FM || board.afsk == NULL || board.afsk->tx_gen_start == NULL ||
+	    sm->host_audio || sm->mdc_tx != 0) {
+		return false;
+	}
+	if (release) {
+		if ((sm->mdc_mode & 2u) == 0 || sm->mdc_rel_done) {
+			return false;
+		}
+	} else if ((sm->mdc_mode & 1u) == 0 || sm->mdc_skip) {
+		return false;
+	}
+	mdc_msg_t m = { MDC_OP_PTT_ID, MDC_ANI_ARG, id };
+	mdc_gen_begin(&sm->mdc_gen, &m, 8000u, 32767, MDC_FM_LEAD_MS);
+	if (!board.afsk->tx_gen_start(mdc_gen_fn, &sm->mdc_gen, MDC_FM_LEVEL)) {
+		return false;	// the FM path refused (not keyed, or busy): the transmission goes on without it
+	}
+	sm->mdc_tx = release ? 2u : 1u;
+	sm->view.mdc_sending = sm->mdc_tx;
+	if (release) {
+		sm->mdc_rel_done = true;
+	}
+	changed(sm);
+	return true;
+}
+
+// The radio task, every poll: the burst played out. A press burst hands the microphone back and the transmission goes
+// on; a release burst comes back to fm_unkey, which drops the carrier
+static void mdc_tx_tick(radio_sm_t *sm, uint32_t now_ms)
+{
+	if (sm->mdc_tx == 0 || board.afsk == NULL || board.afsk->tx_busy == NULL || board.afsk->tx_busy()) {
+		return;
+	}
+	board.afsk->tx_stop();
+	uint8_t was = sm->mdc_tx;
+	sm->mdc_tx = 0;
+	sm->view.mdc_sending = 0;
+	if (was == 1u && sm->ptt) {
+		changed(sm);
+		return;		// the operator is still talking: the microphone is live again
+	}
+	fm_unkey(sm, false, now_ms);
+	// The sidetone, once the carrier is down and the speaker is back: the operator's own sign that the release burst
+	// went out (a press burst's is covered by the voice, so only the release one has one)
+	if (was == 2u && sm->set.mdc_sidetone) {
+		beep(sm, BEEP_MDC_SIDETONE);
+	}
+}
+
+// A burst heard on this channel: its ID for the screens
+static void mdc_heard(radio_sm_t *sm, const mdc_frame_t *f, uint32_t now_ms)
+{
+	if (f->id == 0) {
+		return;
+	}
+	sm->view.mdc_src = f->id;
+	sm->view.mdc_ms = now_ms | 1u;
+	changed(sm);
+}
+
+static void mdc_poll(radio_sm_t *sm, uint32_t now_ms)
+{
+	mdc_load(sm);
+	mdc_tx_tick(sm, now_ms);
+	// On while the channel is FM and its MDC receive is on, off while the radio transmits and while an APRS job has the
+	// receiver (its demodulator drains the same audio). Hearable with no ID of our own: the callers still show
+	bool want = sm->view.ch.mode == RADIO_MODE_FM && !sm->view.am && !sm->view.bcast && !sm->hotspot &&
+		    !sm->host_audio && sm->view.state != RS_TX && sm->view.state != RS_TX_DENIED &&
+		    sm->mdc_mode != 0;
+#if CONFIG_APRS_AFSK
+	want = want && sm->aprs_phase == APRS_RF_OFF && !aprs_rx_listening();
+#endif
+	fm_audio_want(want);
+	fm_audio_service(now_ms);
+	mdc_frame_t f;
+	if (fm_audio_take_mdc(&f)) {
+		mdc_heard(sm, &f, now_ms);
+	}
+}
+#endif	// CONFIG_MDC
+
 // --- DTMF (CONFIG_DTMF; radio-features.md 3.7): a digit key held during an FM transmission sends its pair ---
 
 #if CONFIG_DTMF
@@ -6839,6 +6993,11 @@ static bool dtmf_allowed(const radio_sm_t *sm)
 			sm->hotspot || sm->host_audio) {
 		return false;
 	}
+#if CONFIG_MDC
+	if (sm->mdc_tx != 0) {
+		return false;	// the PTT ID burst has the air
+	}
+#endif
 #if CONFIG_FM_TX_TONES
 	if (sm->roger_ms != 0 || sm->view.tone_burst || sm->burst_keyed) {
 		return false;
@@ -7037,9 +7196,17 @@ static void tail_poll(radio_sm_t *sm, uint32_t now_ms)
 }
 #endif
 
-// The end of an FM transmission the user let go of: the sub-audio tail first, if the board sends one
+// The end of an FM transmission the user let go of: the MDC release burst, then the sub-audio tail, if the board sends one
 static void fm_unkey(radio_sm_t *sm, bool keyed, uint32_t now_ms)
 {
+#if CONFIG_MDC
+	if (!keyed && sm->mdc_tx != 0) {
+		return;		// the press burst is still playing: mdc_tx_tick comes back here when it has
+	}
+	if (!keyed && mdc_burst_start(sm, true)) {
+		return;		// the release burst: mdc_tx_tick unkeys when it has played
+	}
+#endif
 #if CONFIG_SUBTONE
 	if (!keyed && tail_start(sm, now_ms)) {
 		return;		// tail_poll unkeys
@@ -7934,6 +8101,11 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		return;
 	}
 #endif
+	bool mdc_burst = false;
+#if CONFIG_MDC
+	sm->mdc_rel_done = false;
+	mdc_burst = mdc_burst_start(sm, false);	// the PTT ID before the voice (docs/spec/mdc1200.md 2)
+#endif
 	// The start of transmission tone on the speaker, now that it is keyed. On a board with CAP_BEEP_NOT_IN_FM_TX it already
 	// played before keying (above): none of them plays the speaker while it transmits FM
 	bool side = false;
@@ -7945,11 +8117,13 @@ static void ptt_down(radio_sm_t *sm, uint32_t now_ms)
 		side = true;	// played before keying
 	}
 #endif
-	if (!side && sig_local_on(sm, SIG_EV_BEGIN)) {
-		sig_local(sm, SIG_EV_BEGIN);
+	if (!mdc_burst && !side && sig_local_on(sm, SIG_EV_BEGIN)) {
+		sig_local(sm, SIG_EV_BEGIN);	// not over the burst: it would key the tones' own audio path
 	}
 #if CONFIG_FM_TX_TONES && CONFIG_SIG_TONES
-	fm_lead_start(sm, now_ms);	// and on air
+	if (!mdc_burst) {
+		fm_lead_start(sm, now_ms);	// and on air
+	}
 #endif
 	changed(sm);
 }
@@ -7969,7 +8143,13 @@ static void satellite_arm(radio_sm_t *sm, uint32_t now_ms)
 #if CONFIG_SIG_TONES
 	sm->fm_pre_go = 2;	// it needs the carrier at once
 #endif
+#if CONFIG_MDC
+	sm->mdc_skip = true;	// no PTT ID burst: the satellite passes in minutes, and the pass tracker is on the air at once
+#endif
 	ptt_down(sm, now_ms);
+#if CONFIG_MDC
+	sm->mdc_skip = false;
+#endif
 #if CONFIG_SIG_TONES
 	sm->fm_pre_go = 0;
 #endif
@@ -8037,6 +8217,11 @@ static void ptt_release(radio_sm_t *sm, bool roger, uint32_t now_ms)
 	bool keyed = sm->dmr_keyed;	// the DMR keying stays armed until the stack lets go (dmr_follow)
 #else
 	bool keyed = false;
+#endif
+#if CONFIG_MDC
+	if (sm->mdc_tx != 0) {
+		roger = false;	// the PTT ID burst still holds the air; fm_unkey waits for it, then sends the release burst
+	}
 #endif
 	dtmf_cancel(sm, now_ms);	// before the roger beep: the board never mixes the two
 #if CONFIG_FM_TX_TONES
@@ -8926,6 +9111,8 @@ static __attribute__((noinline)) void settings_to_radio(const settings_t *st, ra
 		clamp_settings(s);
 	}
 	s->tones_off = settings_tones_off(st) & RADIO_TONES_MASK;	// 0, all on, in a record from before it
+	s->mdc_id = st->mdc_id;		// 0, none, in a record from before MDC
+	s->mdc_sidetone = st->mdc_sidetone != 0;
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
 		s->sig_dmr[i] = st->sig_dmr[i];	// 0 = default, in a record from before them; clamp_settings checks
@@ -8988,6 +9175,8 @@ static void radio_to_settings(const radio_settings_t *s, uint32_t now_ms)
 	st->rs_dual_delay = (uint8_t)(s->dual_delay_ms / 100u + 1u);
 	st->rs_bcast_step = (uint8_t)(s->bcast_step + 1u);
 	settings_set_tones_off(st, s->tones_off);
+	st->mdc_id = s->mdc_id;
+	st->mdc_sidetone = s->mdc_sidetone ? 1 : 0;
 #if CONFIG_SIG_TONES
 	for (int i = 0; i < SIG_EV_COUNT; i++) {
 		st->sig_dmr[i] = s->sig_dmr[i];
@@ -10877,6 +11066,11 @@ static bool save_allowed(const radio_sm_t *sm, uint32_t now_ms)
 		return false;	// a sleeping receiver misses packets
 	}
 #endif
+#if CONFIG_MDC
+	if (fm_audio_active()) {
+		return false;	// ... and MDC bursts
+	}
+#endif
 #if CONFIG_SCAN
 	if (scan_on(&sm->scan)) {
 		return false;
@@ -11160,6 +11354,9 @@ void radio_sm_poll(radio_sm_t *sm, uint32_t now_ms)
 #endif
 #if CONFIG_POSITION
 	position_tick(now_ms);	// before APRS reads the position
+#endif
+#if CONFIG_MDC
+	mdc_poll(sm, now_ms);	// before APRS: both drain the FM receive audio, and this one lets go for an APRS job first
 #endif
 #if CONFIG_APRS
 	if (!radio_host_tx())	// nothing to beacon or hear while a host transmits (radio/host_tx.h)

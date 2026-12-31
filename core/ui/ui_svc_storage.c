@@ -162,6 +162,14 @@ static uint16_t data_row_key(uint8_t id)
 }
 static bool data_id_post(uint16_t key, uint32_t id);	// a job too: the key's write is the housekeeping task's
 #endif
+#if CONFIG_MDC
+// The same for MDC-1200's two keys (radio_keys.h radio_mdc_rows)
+static uint16_t mdc_row_key(uint8_t id)
+{
+	return id == UI_SET_MDC_ID ? CODEPLUG_KEY_MDC_ID : CODEPLUG_KEY_MDC_SIDETONE;
+}
+static bool mdc_post(uint16_t key, uint32_t value);	// a job too: the key's write is the housekeeping task's
+#endif
 
 // The settings the radio core holds (radio_get_settings), apart from those read from flash below: two functions, so
 // the radio_settings_t of this one is not on the stack under the latter's structs (the static stack check). INT32_MIN: not
@@ -237,6 +245,12 @@ static __attribute__((noinline)) int32_t setting_get_radio(uint8_t id)
 		int row = radio_tone_row(tone_row_key(id));
 		return row < 0 || (rs.tones_off >> row & 1u) == 0;
 	}
+#if CONFIG_MDC
+	case UI_SET_MDC_ID:
+	case UI_SET_MDC_SIDETONE:
+		radio_get_settings(&rs);
+		return id == UI_SET_MDC_ID ? rs.mdc_id : rs.mdc_sidetone;
+#endif
 #if CONFIG_DMR_ROAMING
 	case UI_SET_ROAM_SURVEY:
 	case UI_SET_ROAM_BEACON_S:
@@ -753,6 +767,11 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 	case UI_SET_BATTERY_TONE:
 	case UI_SET_TX_DENY_TONE:
 		return tone_post(tone_row_key(id), value != 0);
+#if CONFIG_MDC
+	case UI_SET_MDC_ID:
+	case UI_SET_MDC_SIDETONE:
+		return mdc_post(mdc_row_key(id), (uint32_t)value);
+#endif
 	case UI_SET_EMERGENCY_TONE: {
 		dmr_emergency_settings_t es;
 		dmr_emergency_get_settings(&es);
@@ -871,6 +890,7 @@ static struct {
 #endif
 	};
 	uint32_t id;		// the talk target's, or the radio's own DMR ID
+	int8_t mdc;		// write_channel_job: the channel's MDC mode, -1 leave it as stored
 	bool private_call;
 #if CONFIG_SCAN && CONFIG_DUAL_WATCH
 	bool dual_power;
@@ -1115,6 +1135,41 @@ static bool tone_post(uint16_t key, bool on)
 	job.temp = on ? 1u : 0u;
 	return storage_job_post(tone_job, NULL);
 }
+
+#if CONFIG_MDC
+// The radio's MDC-1200 unit ID or the release sidetone (Settings > My radio), set as every keyed setting is
+// (docs/spec/codeplug-settings.md 5.2, data_id_job): the key is written when the settings area can be, and the radio
+// core takes the setting, which it saves as the radio's own. Refused only when the codeplug has the key and it
+// couldn't be updated. The key in job.channel, the value in job.id
+static void mdc_job(void *ctx)
+{
+	(void)ctx;
+	const codeplug_key_row_t *row = codeplug_keys_find(radio_mdc_rows, RADIO_MDC_ROWS_N, job.channel);
+	radio_settings_t rs, was;
+	radio_get_settings(&rs);
+	was = rs;
+	codeplug_keys_set_field(row, &rs, job.id);
+	if (!codeplug_keys_store(radio_mdc_rows, RADIO_MDC_ROWS_N, &was, &rs)) {
+		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
+		return;
+	}
+	// Read again after the write (a flash write can take a while): a setting the UI or the debug link changed
+	// meanwhile stays, only this one changes
+	radio_get_settings(&rs);
+	codeplug_keys_set_field(row, &rs, job.id);
+	radio_set_settings(&rs);
+}
+
+static bool mdc_post(uint16_t key, uint32_t value)
+{
+	const codeplug_key_row_t *row = codeplug_keys_find(radio_mdc_rows, RADIO_MDC_ROWS_N, key);
+	if (row == NULL || !codeplug_keys_valid(row, value) || job_busy())
+		return false;
+	job.channel = key;
+	job.id = value;
+	return storage_job_post(mdc_job, NULL);
+}
+#endif
 
 #if CONFIG_SIG_TONES
 // A signaling tone setting (Settings > Signaling tones), set as every keyed setting is (docs/spec/codeplug-settings.md
@@ -1455,6 +1510,16 @@ static bool air_conv_save(uint16_t number, uint16_t from, const channel_t *ch, c
 // use is decided here on the UI task: the job runs on the housekeeping task, which must not touch ui_svc_view. A copy
 // of a channel of a kind takes its source's tag (job.id: the source); a plain channel in P25, NXDN or YSF becomes a
 // stored one of that kind
+#if CONFIG_MDC
+// Channel number's MDC mode key (docs/spec/mdc1200.md 4): 0 removes the key, which reads as off
+static bool channel_mdc_store(uint16_t number, uint8_t mode)
+{
+	uint16_t key = (uint16_t)(CODEPLUG_KEY_MDC_MODE + number - 1u);
+	uint8_t b = mode;
+	return mode == 0 ? codeplug_kv_remove(key) : codeplug_kv_set(key, &b, 1);
+}
+#endif
+
 static void write_channel_job(void *ctx)
 {
 	(void)ctx;
@@ -1477,6 +1542,11 @@ static void write_channel_job(void *ctx)
 #endif
 		      from == 0 || from == job.channel ||
 		      codeplug_tag_copy(from, job.channel, &job.now));
+#if CONFIG_MDC
+	// The channel editor's MDC mode, a key of its own (docs/spec/mdc1200.md 4): written with the channel, -1 none
+	if (ok && job.mdc >= 0)
+		ok = channel_mdc_store(job.channel, (uint8_t)job.mdc);
+#endif
 	storage_unlock();
 	if (!ok) {
 		save_failed(TRN(STORE_ERR_CODEPLUG_WRITE, "Couldn't write the codeplug: not saved"));
@@ -1487,8 +1557,9 @@ static void write_channel_job(void *ctx)
 	}
 }
 
-// conv: the block of a P25, NXDN or YSF channel (the channel editor's), NULL: none given
-static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t from, const void *conv)
+// conv: the block of a P25, NXDN or YSF channel (the channel editor's), NULL: none given. mdc: the channel's MDC
+// mode to write with it, -1 leave it as stored
+static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t from, const void *conv, int8_t mdc)
 {
 	if (number == 0 || number > CODEPLUG_CHANNELS_MAX || job_busy()) {
 		return false;
@@ -1498,6 +1569,7 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
 	job.temp = !ui_svc_view.vfo && ui_svc_view.channel_number == number && ui_svc_view.temporary;	// here: drop the temporary changes after it
 	job.now = *ch;
 	job.id = from;
+	job.mdc = mdc;
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 	job.air_set = conv != NULL;	// before the post: the job may run at once on its own task
 	if (conv != NULL)
@@ -1510,13 +1582,33 @@ static bool write_channel_post(uint16_t number, const channel_t *ch, uint16_t fr
 
 bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from)
 {
-	return write_channel_post(number, ch, from, NULL);
+	return write_channel_post(number, ch, from, NULL, -1);
 }
+
+#if CONFIG_MDC
+bool ui_svc_write_channel_mdc(uint16_t number, const channel_t *ch, uint16_t from, int8_t mdc)
+{
+	return mdc >= 0 && mdc <= 3 && write_channel_post(number, ch, from, NULL, mdc);
+}
+
+uint8_t ui_svc_channel_mdc(uint16_t number)
+{
+	uint8_t v[CODEPLUG_KV_SCALAR];
+	uint32_t mode;
+	int len;
+	if (number == 0 || number > CODEPLUG_CHANNELS_MAX ||
+	    (len = codeplug_kv_get((uint16_t)(CODEPLUG_KEY_MDC_MODE + number - 1u), v, sizeof v)) <= 0 ||
+	    !codeplug_kv_uint(v, len, &mode) || mode > 3u) {
+		return 0;
+	}
+	return (uint8_t)mode;
+}
+#endif
 
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 bool ui_svc_write_channel_air(uint16_t number, const channel_t *ch, uint16_t from, const ui_air_conv_t *conv)
 {
-	return write_channel_post(number, ch, from, conv);
+	return write_channel_post(number, ch, from, conv, -1);
 }
 #endif
 
@@ -1566,17 +1658,39 @@ static tr_id_t zone_edit_text(zone_edit_result_t r)
 	}
 }
 
+#if CONFIG_MDC
+// A channel copied into a zone ("Copy here", ZONE_OP_ADD_NEW with a source) takes the source's MDC-1200 mode too
+// (docs/spec/mdc1200.md 4): the key is per channel, not part of the record zone_edit wrote. A source without one leaves
+// the copy without one; a failed write leaves the channel saved with its mode off
+static void zone_copy_mdc(uint16_t number, uint16_t from)
+{
+	uint8_t v[CODEPLUG_KV_SCALAR];
+	uint32_t mode;
+	int len = codeplug_kv_get((uint16_t)(CODEPLUG_KEY_MDC_MODE + from - 1u), v, sizeof v);
+	if (len > 0 && codeplug_kv_uint(v, len, &mode) && mode >= 1u && mode <= 3u) {
+		uint8_t b = (uint8_t)mode;
+		(void)codeplug_kv_set((uint16_t)(CODEPLUG_KEY_MDC_MODE + number - 1u), &b, 1);
+	}
+}
+#endif
+
 // A refusal drops the changes queued after it: they were made on the zone as the UI saw it with this one done
 static void zone_edit_job(void *ctx)
 {
 	(void)ctx;
 	while (zq_tail != zq_head) {
-		zone_edit_result_t r = zone_edit_apply(&zq[zq_tail % ZONE_QUEUE], NULL);
+		const zone_op_t *op = &zq[zq_tail % ZONE_QUEUE];
+		zone_edit_result_t r = zone_edit_apply(op, NULL);
 		if (r != ZONE_EDIT_OK) {
 			save_failed(zone_edit_text(r));
 			zq_tail = zq_head;
 			break;
 		}
+#if CONFIG_MDC
+		if (op->kind == ZONE_OP_ADD_NEW && op->from != 0 && op->from != op->channel) {
+			zone_copy_mdc(op->channel, op->from);
+		}
+#endif
 		zq_tail = (uint8_t)(zq_tail + 1u);
 	}
 }

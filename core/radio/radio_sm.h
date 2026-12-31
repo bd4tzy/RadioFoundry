@@ -16,6 +16,9 @@
 #include "radio/beep.h"	// beep_seg_t
 #include "radio/volume_pot.h"
 #include "radio/sigtone.h"	// SIG_STEPS
+#if CONFIG_MDC
+#include "mdc/mdc1200.h"	// mdc_gen_t
+#endif
 #if CONFIG_APRS
 #include "aprs/aprs.h"
 #endif
@@ -497,6 +500,13 @@ typedef struct {
 #endif
 #if CONFIG_SUBTONE
 	uint32_t tail_ms;		// sub-audio tail start (hal_radio_t.tx_tail), 0 = none
+#endif
+#if CONFIG_MDC
+	uint8_t mdc_mode;		// the channel's (docs/spec/mdc1200.md 4): bit 0 a burst at the press, bit 1 at the release
+	uint8_t mdc_tx;			// a burst keyed: 1 the press one, 2 the release one, 0 none
+	bool mdc_rel_done;		// this transmission's release burst went out
+	bool mdc_skip;			// no press burst this transmission (a satellite channel keys at once)
+	mdc_gen_t mdc_gen;		// the burst being made
 #endif
 #if CONFIG_VOX
 	bool vox_keyed;

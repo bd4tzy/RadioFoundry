@@ -112,6 +112,13 @@ bool ui_svc_save_channel(void);
 // codeplug storage in this build
 void ui_svc_next_aes_key(channel_t *ch);
 bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from);
+#if CONFIG_MDC
+// MDC-1200 on a channel (docs/spec/mdc1200.md 4): its mode 0 off, 1 on the press, 2 on the release, 3 both, stored as
+// the channel's key in the settings area (not in the channel record); and ui_svc_write_channel with the mode written
+// with the channel (-1: leave it as stored)
+uint8_t ui_svc_channel_mdc(uint16_t number);
+bool ui_svc_write_channel_mdc(uint16_t number, const channel_t *ch, uint16_t from, int8_t mdc);
+#endif
 #if CONFIG_YSF
 // This radio's YSF radio ID (radio_ysf_rid): five characters, made from the MCU's unique ID. weak (may be
 // NULL): it comes from the fallback, so it may not be unique (docs/spec/ysf.md 6)
@@ -524,6 +531,9 @@ typedef enum {
 	// The fixed position's altitude in meters, POSITION_ALT_NONE = not set (Settings > Location > Fixed position;
 	// position_cfg_t.fix_alt_m). Satellite passes need it
 	UI_SET_POS_FIXED_ALT,
+	// MDC-1200 (CONFIG_MDC, docs/spec/mdc1200.md 4): the radio's unit ID 0000-FFFF (0 = none) and the release
+	// sidetone, keys of the settings area (CODEPLUG_KEY_MDC_ID, _MDC_SIDETONE; Settings > My radio)
+	UI_SET_MDC_ID, UI_SET_MDC_SIDETONE,
 	UI_SET_COUNT
 } ui_setting_t;
 

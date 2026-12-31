@@ -27,6 +27,8 @@
 #define CODEPLUG_KEY_SIG_BEGIN	0x0007u		// record: the signaling tone of a transmission's start (radio/sigtone.h SIG_REC_LEN)
 #define CODEPLUG_KEY_SIG_END	0x0008u		// record: ... of its end
 #define CODEPLUG_KEY_SIG_IDLE	0x0009u		// record: ... of a reception's end
+#define CODEPLUG_KEY_MDC_ID	0x000Au		// uint: the radio's MDC-1200 unit ID 0000-FFFF, 0 = none (docs/spec/mdc1200.md 4)
+#define CODEPLUG_KEY_MDC_SIDETONE	0x000Bu	// bool: a short beep after the release burst
 
 // Key families (record lists): record n is base + n (docs/spec/channel-modes.md 3). Every range is reserved whole,
 // so a later mode never renumbers
@@ -35,6 +37,8 @@
 #define CODEPLUG_KEY_SYS_KEY	0x0300u		// a system's own secret, key = 0x0300 + system (0x0300-0x03FF)
 #define CODEPLUG_KEY_CH_TAG	0x0400u		// channel tags, 0x0400 + channel - 1 (0x0400-0x07FF)
 #define CODEPLUG_KEY_MODE_SET	0x0A00u		// a kind's radio-wide record, key = 0x0A00 + kind (0x0A00-0x0AFF)
+#define CODEPLUG_KEY_MDC_MODE	0x0B00u		// enum: channel n's MDC mode, key = 0x0B00 + n - 1: 0/absent off,
+						// 1 press, 2 release, 3 both (0x0B00-0x0EFF; docs/spec/mdc1200.md 4)
 #define CODEPLUG_KEY_TARGET	0x1000u		// call targets the contact record can't hold (0x1000-0x17FF)
 #define CODEPLUG_KEY_TLIST	0x1800u		// receive lists of call targets (0x1800-0x18FF)
 #define CODEPLUG_KEY_TRAFFIC	0x1900u		// traffic keys, each a system's (0x1900-0x1CFF)
@@ -142,6 +146,9 @@ void codeplug_kv_begin(codeplug_kv_cursor_t *c, uint16_t lo, uint16_t hi);
 // The next entry in range: its key in *key, its value's length (at most max bytes copied to buf); -1 at the end, when
 // the area isn't valid or changed since the walk began. max 0 (buf may be NULL) walks the keys only
 int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max);
+// The value from offset bytes on (its length from there, at most max bytes copied; 0 when the value ends at or before
+// offset), or -1 as codeplug_kv_get. For a value read one record at a time, such as a per-channel table
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max);
 
 // One change of a batch (codeplug_kv_write): set key to len bytes at value, or with len CODEPLUG_KV_REMOVE remove it.
 // len | CODEPLUG_KV_HEAD sets the first len bytes and keeps what the stored value has after them: a record's fields

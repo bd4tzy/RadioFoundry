@@ -780,6 +780,19 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 	memcpy(buf, &kv_ars, max < 4 ? max : 4);
 	return 4;
 }
+// The same value read from an offset on (the real codeplug_kv_get_at): the bytes left from it, 0 at the value's end,
+// -1 when the key is absent
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	uint8_t v[96];
+	int n = codeplug_kv_get(key, v, sizeof v);
+	if (n < 0) {
+		return -1;
+	}
+	uint16_t from = offset < (uint16_t)n ? offset : (uint16_t)n, left = (uint16_t)(n - from);
+	memcpy(buf, v + from, left < max ? left : max);
+	return left;
+}
 // One set: the ARS server as a u32, a tone as one byte
 static bool kv_set(uint16_t key, const uint8_t *v, uint16_t len)
 {
@@ -8226,7 +8239,7 @@ static void test_factory_reset(void)
 	CHECK(settings_flush());
 	n_ev = 0;
 	CHECK(ui_svc_factory_reset());
-	sim_flash_cut_after(452);	// the settings records (page 1: 192 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
+	sim_flash_cut_after(456);	// the settings records (page 1: 196 + 4 bytes, page 0: 252 + 4, rounded up as the sizes are) go in, the native erase fails
 	storage_job_poll();
 	sim_flash_power_on();
 	CHECK(n_ev == 1 && strstr(tr_en(last_ev.why), "native") != NULL);

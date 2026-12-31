@@ -2740,6 +2740,11 @@ msgid "Battery saver"
 msgstr "省电"
 
 #: core/ui/ui_menus.c
+msgctxt "CHAN_LABEL_MDC"
+msgid "MDC"
+msgstr "MDC"
+
+#: core/ui/ui_menus.c
 msgctxt "CHAN_ROW_TUNE_TO"
 msgid "Tune to this ch"
 msgstr "调到本信道"
@@ -2778,6 +2783,21 @@ msgstr "已跳过"
 msgctxt "CHAN_VALUE_SCANNED"
 msgid "Scanned"
 msgstr "已扫描"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_PRESS"
+msgid "Press"
+msgstr "按下时"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_RELEASE"
+msgid "Release"
+msgstr "松开时"
+
+#: core/ui/ui_menus.c
+msgctxt "MDC_MODE_BOTH"
+msgid "Both"
+msgstr "按下和松开时"
 
 #: core/ui/ui_menus.c core/ui/ui_svc_storage.c
 msgctxt "TOAST_NAME_FIRST"
@@ -3450,6 +3470,16 @@ msgid "Not set"
 msgstr "未设置"
 
 #: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_MDC_ID"
+msgid "MDC ID"
+msgstr "MDC ID"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_LABEL_MDC_TONE"
+msgid "MDC release tone"
+msgstr "MDC 松开提示音"
+
+#: core/ui/ui_menus.c
 msgctxt "MYID_LABEL_YSF_CALLSIGN"
 msgid "YSF callsign"
 msgstr "YSF 呼号"
@@ -3498,6 +3528,11 @@ msgstr "ID 从 1 开始"
 msgctxt "MYID_TOAST_SAVED"
 msgid "DMR ID saved"
 msgstr "DMR ID 已保存"
+
+#: core/ui/ui_menus.c
+msgctxt "MYID_TOAST_MDC_SAVED"
+msgid "MDC ID saved"
+msgstr "MDC ID 已保存"
 
 #: core/ui/ui_menus.c
 msgctxt "VALUE_READ_ONLY"

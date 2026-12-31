@@ -26,6 +26,8 @@ export const KEYS = [
 	{ name: "totWarnTone", key: 0x0004, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "batteryTone", key: 0x0005, type: "bool", size: 1, min: 0, max: 1 },
 	{ name: "txDenyTone", key: 0x0006, type: "bool", size: 1, min: 0, max: 1 },
+	{ name: "mdcId", key: 0x000A, type: "uint", size: 2, min: 0, max: 0xFFFF },
+	{ name: "mdcSidetone", key: 0x000B, type: "bool", size: 1, min: 0, max: 1 },
 ];
 export const KEY = Object.fromEntries(KEYS.map((k) => [k.name, k.key]));
 

@@ -121,11 +121,11 @@ const dmrId = (t) => (r, k, v) => {
 
 // A settings area key that is a number (kv.js KEYS: a uint, int, enum or id row; codeplug-settings.md 3) as typed on
 // the Radio tab: {value} or {error}. Empty is an absent key (null: the radio keeps its own setting); for an ID, 0
-// turns the setting off
-export function parseAreaKey(row, v, t) {
+// turns the setting off. base 16 is a key the radio shows in hexadecimal (the MDC unit ID)
+export function parseAreaKey(row, v, t, base = 10) {
 	const s = String(v ?? "").trim();
 	if (s === "") return { value: null };
-	const n = Number(s);
+	const n = base === 16 ? (/^[0-9a-f]+$/i.test(s) ? parseInt(s, 16) : NaN) : Number(s);
 	return keyValid(row, n) ? { value: n } : { error: t("editor.err.range", { min: row.min, max: row.max }) };
 }
 
@@ -375,6 +375,10 @@ export function channelForm(m, t, { features = null } = {}) {
 		fm(sel("squelch", "editor.col.squelch", () => [[0, t("editor.squelch.default")], ...[...Array(21).keys()].map((n) => [n + 1, String(n + 1)])])),
 		fm({ ...chk("vox", "editor.col.vox"), disabled: noTx }),
 		fm({ ...chk("toneBurst", "editor.col.tone_burst"), disabled: noTx }),
+		// MDC-1200 is for a normal FM channel: not a digital one and not a listen band, where the radio has no FM audio
+		// (mdc1200.md 4)
+		{ ...sel("mdc", "editor.col.mdc", () => [[0, t("editor.mdc.off")], [1, t("editor.mdc.press")], [2, t("editor.mdc.release")], [3, t("editor.mdc.both")]]),
+			show: (r) => r.mode === "fm" && !r.kind && !listenBand(r.rxHz) },
 		dmr({ group: t("editor.form.digital") }),
 		dmr(sel("colorCode", "editor.col.cc", () => [...Array(16).keys()].map((n) => [n, String(n)]))),
 		dmr(sel("timeslot", "editor.col.ts", () => [[1, "1"], [2, "2"]])),

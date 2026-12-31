@@ -103,6 +103,8 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x0007 | Start tone | record | The signaling tone of a transmission's start: outputs and chain (3.3) | `sig_dmr[0]`, `sig_fm[0]`, `sig_hz[0]`, `sig_ms[0]` | Signaling tones in the build (`CONFIG_SIG_TONES`) |
 | 0x0008 | End tone | record | The same for a transmission's end | `sig_dmr[1]`, `sig_fm[1]`, `sig_hz[1]`, `sig_ms[1]` | `CONFIG_SIG_TONES` |
 | 0x0009 | Idle tone | record | The same for a reception's end (no on-air output) | `sig_dmr[2]`, `sig_fm[2]`, `sig_hz[2]`, `sig_ms[2]` | `CONFIG_SIG_TONES` |
+| 0x000A | MDC-1200 ID | uint | The radio's own MDC-1200 unit ID, 0000-FFFF hexadecimal, carried by the burst a transmission keys ([mdc1200.md](mdc1200.md) 4); 0 = none, no burst | `mdc_id` | MDC in the build (`CONFIG_MDC`) |
+| 0x000B | MDC release tone | bool | Off silences the short tone after the release burst (Settings > My radio) | `mdc_sidetone` | `CONFIG_MDC` |
 | 0x0100 | Systems | record list | 0x0100-0x01FF: system n's record ([channel-modes.md](channel-modes.md) 7.1) | none (codeplug data) | the system's type built |
 | 0x0200 | System entries | record list | 0x0200-0x02FF: a system's sites, channels and plan rows ([channel-modes.md](channel-modes.md) 7.2) | none | the system's type built |
 | 0x0300 | System secrets | record list | 0x0300-0x03FF: system n's own secret ([channel-modes.md](channel-modes.md) 7.4) | none | the system's type built |
@@ -110,6 +112,7 @@ continuation keeps the reserved bytes and the header length as it found them.
 | 0x0800 | Short data poll | record list | 0x0800-0x08FF: DMR Tier III system n's short data poll format, size and the radio's reply ([dmr-trunking-codeplug.md](dmr-trunking-codeplug.md) 5) | none: ISO 8 bit, 4 blocks, no reply | Tier III trunking in the build (`CONFIG_DMR_TRUNK`) |
 | 0x0900 | Supplementary data | record list | 0x0900-0x09FF: the supplementary user data format and octets the radio offers with each call on DMR Tier III system n ([dmr-trunking-codeplug.md](dmr-trunking-codeplug.md) 5) | none: no data offered | Tier III supplementary data in the build (`CONFIG_DMR_TRUNK_SUPL`) |
 | 0x0A00 | Mode settings | record list | 0x0A00-0x0AFF: kind n's radio-wide record ([channel-modes.md](channel-modes.md) 5.5) | none | the kind built |
+| 0x0B00 | MDC channel modes | enum list | 0x0B00-0x0EFF: channel n's MDC-1200 mode, key = 0x0B00 + n - 1: 0 or absent off, 1 a burst at the press, 2 at the release, 3 both ([mdc1200.md](mdc1200.md) 4) | none (codeplug data) | MDC in the build (`CONFIG_MDC`) |
 | 0x1000 | Targets | record list | 0x1000-0x17FF: call targets the contact record can't hold ([channel-modes.md](channel-modes.md) 5.2) | none | a kind that uses them built |
 | 0x1800 | Target lists | record list | 0x1800-0x18FF: receive lists of targets ([channel-modes.md](channel-modes.md) 5.3) | none | a kind that uses them built |
 | 0x1900 | Traffic keys | record list | 0x1900-0x1CFF: keys that encrypt traffic, each a system's ([channel-modes.md](channel-modes.md) 5.4) | none | a type that uses them built |
@@ -142,6 +145,7 @@ A type names how a value is encoded, never how wide it is. A value's length (2.2
 | string | The bytes of the value, no terminator, length from the entry |
 | record | Fixed fields in a fixed order, each of a stated size, for settings that are only valid together (3.2). It grows by appending fields (4) |
 | record list | A key family (below): one key per record, each record's value is of the type its row names |
+| enum list | A key family (below): one key per instance, each value an enum |
 
 uint, int, bool, enum and id are the **scalars**. A scalar is one number, so it grows only in width, never by
 appended fields.

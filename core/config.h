@@ -11,6 +11,11 @@
 #ifndef CONFIG_SUBTONE
 #define CONFIG_SUBTONE			1
 #endif
+// MDC-1200 (docs/spec/mdc1200.md): the PTT ID burst keyed at a press or a release, and the decoder on the received FM
+// audio. An FM feature, so a build without FM has none of it
+#ifndef CONFIG_MDC
+#define CONFIG_MDC			CONFIG_FM
+#endif
 #ifndef CONFIG_DMR
 #define CONFIG_DMR			1
 #endif
@@ -545,6 +550,9 @@
 
 #if CONFIG_SUBTONE && !CONFIG_FM
 #error "CONFIG_SUBTONE needs CONFIG_FM"
+#endif
+#if CONFIG_MDC && !CONFIG_FM
+#error "CONFIG_MDC needs CONFIG_FM"
 #endif
 #if (CONFIG_DMR_PRIVACY || CONFIG_DMR_TALKER_ALIAS || CONFIG_DMR_GPS || CONFIG_DMR_DATA_CORE || CONFIG_DMR_ROAMING || CONFIG_DMR_TRUNK || CONFIG_SFR || \
      CONFIG_HOTSPOT || CONFIG_DMR_UDP_COMPRESS || CONFIG_ZONE_SHARE) && !CONFIG_DMR

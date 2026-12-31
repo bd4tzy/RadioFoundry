@@ -825,6 +825,9 @@ bool ui_svc_setting_set(uint8_t id, int32_t value)
 static struct {
 	uint16_t number;
 	channel_t ch;
+#if CONFIG_MDC
+	int8_t mdc;		// its MDC-1200 mode, -1 none (the key absent)
+#endif
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 	bool air_set;		// saved with a block (ui_svc_write_channel_air)
 	ui_air_conv_t air;
@@ -851,6 +854,9 @@ static int sim_write(uint16_t number, const channel_t *ch)
 		n_edits++;
 	sim_edits[i].number = number;
 	sim_edits[i].ch = *ch;
+#if CONFIG_MDC
+	sim_edits[i].mdc = -1;
+#endif
 #if CONFIG_P25 || CONFIG_NXDN || CONFIG_YSF
 	sim_edits[i].air_set = false;
 #endif
@@ -894,6 +900,30 @@ static const ui_air_conv_t *sim_air(uint16_t number)
 		if (sim_edits[i].number == number && sim_edits[i].air_set)
 			return &sim_edits[i].air;
 	return NULL;
+}
+#endif
+
+#if CONFIG_MDC
+// The channel editor's MDC-1200 mode (docs/spec/mdc1200.md 4): kept with the saved channel, -1 leaves it
+bool ui_svc_write_channel_mdc(uint16_t number, const channel_t *ch, uint16_t from, int8_t mdc)
+{
+	(void)from;
+	if (sim_hold())
+		return sim_held;
+	int i = sim_write(number, ch);
+	if (i < 0)
+		return false;
+	if (mdc >= 0)
+		sim_edits[i].mdc = mdc;
+	return true;
+}
+
+uint8_t ui_svc_channel_mdc(uint16_t number)
+{
+	for (uint8_t i = 0; i < n_edits; i++)
+		if (sim_edits[i].number == number)
+			return sim_edits[i].mdc < 0 ? 0u : (uint8_t)sim_edits[i].mdc;
+	return 0;
 }
 #endif
 
@@ -1218,6 +1248,17 @@ bool ui_svc_zone_edit(const zone_op_t *op)
 		ui_notify(&ev);
 		return true;
 	}
+#if CONFIG_MDC
+	// A channel made from another takes its MDC-1200 mode (docs/spec/mdc1200.md 4), as the settings area's key holds it
+	if (op->kind == ZONE_OP_ADD_NEW && op->from != 0 && op->from != op->channel) {
+		uint8_t mode = ui_svc_channel_mdc(op->from);
+		for (uint8_t i = 0; mode != 0 && i < n_edits; i++)
+			if (sim_edits[i].number == op->channel) {
+				sim_edits[i].mdc = mode;
+				break;
+			}
+	}
+#endif
 	uint16_t to;
 	for (int i = 0; i < 2; i++) {
 		// Dual watch's channels follow their zones as in the radio core; the UI finds a deleted one's channel again

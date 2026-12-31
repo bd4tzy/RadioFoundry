@@ -44,6 +44,14 @@ WEAK bool ui_svc_vox(bool on) { (void)on; return false; }
 WEAK bool ui_svc_save_channel(void) { return false; }
 WEAK void ui_svc_next_aes_key(channel_t *ch) { (void)ch; }
 WEAK bool ui_svc_write_channel(uint16_t number, const channel_t *ch, uint16_t from) { (void)number; (void)ch; (void)from; return false; }
+#if CONFIG_MDC
+WEAK uint8_t ui_svc_channel_mdc(uint16_t number) { (void)number; return 0; }
+WEAK bool ui_svc_write_channel_mdc(uint16_t number, const channel_t *ch, uint16_t from, int8_t mdc)
+{
+	(void)mdc;
+	return ui_svc_write_channel(number, ch, from);
+}
+#endif
 #if CONFIG_YSF
 WEAK void ui_svc_ysf_rid(char out[RADIO_YSF_RID_LEN + 1], bool *weak)
 {

@@ -186,7 +186,8 @@ static bool seen_flash(uint32_t data, uint32_t from, uint32_t end, uint16_t k)
 	return false;
 }
 
-int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
+// The walk with a value read from off bytes on: codeplug_kv_next's body
+static int kv_next_at(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max, uint16_t off)
 {
 	uint32_t data;
 	int found = -1;
@@ -212,16 +213,30 @@ int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t
 			} else if (seen_flash(data, c->first, at, k)) {
 				continue;	// a later entry of a key: no reader takes it (docs/spec/codeplug-settings.md 4)
 			}
-			if (max != 0 && !board.flash->read(data + at + ENTRY_HDR, buf, n < max ? n : max)) {
+			uint16_t from = off < n ? off : n, left = (uint16_t)(n - from);
+			if (max != 0 && left != 0 && !board.flash->read(data + at + ENTRY_HDR + from, buf, left < max ? left : max)) {
 				break;
 			}
 			*key = k;
-			found = n;
+			found = left;
 		}
 	}
 	c->done = found < 0;
 	storage_unlock();
 	return found;
+}
+
+int codeplug_kv_next(codeplug_kv_cursor_t *c, uint16_t *key, void *buf, uint16_t max)
+{
+	return kv_next_at(c, key, buf, max, 0);
+}
+
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	codeplug_kv_cursor_t c;
+	uint16_t k;
+	codeplug_kv_begin(&c, key, key);
+	return kv_next_at(&c, &k, buf, max, offset);
 }
 
 uint8_t codeplug_kv_serial(void)

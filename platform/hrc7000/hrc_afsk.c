@@ -9,6 +9,9 @@
 // ticks for the FIFO to play out before tx_busy goes false. Speaker PCM stays off the FIFO meanwhile
 // (hrc_audio_pcm_hold): its chunks would land between the tones.
 //
+// MDC-1200 (hal_afsk.h tx_gen_start, docs/spec/mdc1200.md 5): the same FIFO and routing with the chunks made by the
+// core's burst generator, scaled to the level's deviation.
+//
 // Host audio (hrc_audio_tap.c, hrc_afsk_inject): the same transmitter with the chunks pulled from the host's jitter
 // buffer instead of made from tones, scaled so the host's nominal level (HRC_TAP_NOMINAL_PEAK) gives 1.5 kHz, half of
 // the board's level 50, and clipped at HRC_TAP_PEAK_MAX. Until the transmission ends or the injection stops.
@@ -42,6 +45,11 @@ static bool irq_set;
 static audio_tap_pull_t pull;	// the host's audio, not tones (hrc_afsk_inject)
 static int32_t pull_gain;	// Q14: a sample's amplitude to the board's PCM
 #endif
+#if CONFIG_MDC
+static uint16_t (*gen_fn)(int16_t *out, uint16_t n, void *ctx);	// the samples instead of the tones (tx_gen_start)
+static void *gen_ctx;
+static int32_t gen_gain;	// Q15: a generator sample's amplitude to the board's PCM
+#endif
 
 // Generate and push chunks while the FIFO has room (interrupt context, or task level before the timer starts). A chunk
 // the full FIFO refused waits in chunk[] for the next tick: the modulator's phase has moved past it
@@ -55,6 +63,23 @@ static void fill(void)
 			if (done) {
 				return;
 			}
+#if CONFIG_MDC
+			if (gen_fn != NULL) {
+				size_t n = gen_fn(chunk, C7_PROMPT_CHUNK, gen_ctx);
+				if (n == 0) {
+					done = true;
+					return;
+				}
+				for (size_t i = 0; i < n; i++) {
+					chunk[i] = (int16_t)(((int32_t)chunk[i] * gen_gain) >> 15);
+				}
+				for (size_t i = n; i < C7_PROMPT_CHUNK; i++) {
+					chunk[i] = 0;
+				}
+				pending = true;
+				continue;
+			}
+#endif
 #if HRC_AUDIO_TAP
 			if (pull != NULL) {
 				pull(chunk, C7_PROMPT_CHUNK);
@@ -176,6 +201,9 @@ static bool tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t mark,
 	if (!route(true)) {
 		return false;
 	}
+#if CONFIG_MDC
+	gen_fn = NULL;
+#endif
 	tones = t;
 	nbits = n;
 	int32_t a = (int32_t)level * hooks->amp_per_level;
@@ -185,6 +213,25 @@ static bool tx_start(const uint8_t *t, uint16_t n, uint16_t baud, uint16_t mark,
 	run();
 	return true;
 }
+
+#if CONFIG_MDC
+// MDC-1200's burst: a generator's full-scale samples at the level's deviation (hal_afsk.h tx_gen_start)
+static bool tx_gen_start(uint16_t (*gen)(int16_t *out, uint16_t n, void *ctx), void *ctx, uint8_t level)
+{
+	if (modem == NULL || busy || gen == NULL) {
+		return false;
+	}
+	if (!route(true)) {
+		return false;
+	}
+	gen_fn = gen;
+	gen_ctx = ctx;
+	int32_t g = (int32_t)level * hooks->amp_per_level;
+	gen_gain = g > 32767 ? 32767 : g;
+	run();
+	return true;
+}
+#endif
 
 static bool tx_busy(void)
 {
@@ -198,6 +245,9 @@ static void tx_stop(void)
 	busy = false;
 #if HRC_AUDIO_TAP
 	pull = NULL;
+#endif
+#if CONFIG_MDC
+	gen_fn = NULL;
 #endif
 	hrc_irq_restore(s);
 	if (routed) {
@@ -228,6 +278,9 @@ const hal_afsk_t hrc_afsk = {
 	.tx_start = tx_start,
 	.tx_busy = tx_busy,
 	.tx_stop = tx_stop,
+#if CONFIG_MDC
+	.tx_gen_start = tx_gen_start,
+#endif
 	HRC_FM_RX_AFSK,
 };
 
@@ -235,6 +288,9 @@ const hal_afsk_t hrc_afsk_ungated = {
 	.tx_start = tx_start,
 	.tx_busy = tx_busy,
 	.tx_stop = tx_stop,
+#if CONFIG_MDC
+	.tx_gen_start = tx_gen_start,
+#endif
 	HRC_FM_RX_AFSK,
 	.rx_ungated = true,
 };

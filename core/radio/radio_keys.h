@@ -22,6 +22,15 @@ static const codeplug_key_row_t radio_keys[] = {
 #define RADIO_KEYS_N	((uint8_t)(sizeof(radio_keys) / sizeof(radio_keys[0])))
 _Static_assert(sizeof(radio_keys) / sizeof(radio_keys[0]) <= CODEPLUG_KEYS_MAX, "codeplug_keys_store's batch");
 
+// MDC-1200 (CONFIG_MDC, docs/spec/mdc1200.md 4): the radio's unit ID and the release sidetone. A channel's mode is a
+// key of its own (CODEPLUG_KEY_MDC_MODE + channel - 1), not a row: a row per channel would fill the batch
+static const codeplug_key_row_t radio_mdc_rows[] = {
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_MDC_ID, CODEPLUG_T_UINT, CONFIG_MDC, radio_settings_t, mdc_id, 0, 0xFFFF),
+	CODEPLUG_KEY_ROW(CODEPLUG_KEY_MDC_SIDETONE, CODEPLUG_T_BOOL, CONFIG_MDC, radio_settings_t, mdc_sidetone, 0, 1),
+};
+#define RADIO_MDC_ROWS_N	((uint8_t)(sizeof(radio_mdc_rows) / sizeof(radio_mdc_rows[0])))
+_Static_assert(sizeof(radio_mdc_rows) / sizeof(radio_mdc_rows[0]) <= CODEPLUG_KEYS_MAX, "codeplug_keys_store's batch");
+
 // The tones Settings > Sound turns off, one bool key each (absent: the radio's own copy). The radio's own copy is
 // radio_settings_t.tones_off, bit n set when row n's tone is off; its owner unpacks it into this struct for the table
 // and packs it back (radio_tones_unpack, radio_tones_pack). Every build with tones has them: each is a beep the radio

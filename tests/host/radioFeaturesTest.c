@@ -370,6 +370,15 @@ int codeplug_kv_get(uint16_t key, void *buf, uint16_t max)
 	}
 	return 1;
 }
+// The same tone from an offset on (the real codeplug_kv_get_at): one byte, so nothing is left at 1
+int codeplug_kv_get_at(uint16_t key, uint16_t offset, void *buf, uint16_t max)
+{
+	int n = codeplug_kv_get(key, buf, max);
+	if (n < 0) {
+		return -1;
+	}
+	return offset == 0 ? n : 0;
+}
 bool codeplug_kv_write(const codeplug_kv_op_t *ops, uint8_t n) { (void)ops; (void)n; return false; }
 static void kv_tone_set(uint16_t key, int16_t v)
 {

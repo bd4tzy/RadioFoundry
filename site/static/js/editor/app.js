@@ -8,7 +8,7 @@ import { h, t, ROOT, HOME, API, button, notice, download, progressBar, num as fm
 import { equal } from "../flasher/bytes.js";
 import { SerialStream, serialSupported, choosePort, RFOUNDRY_USB, CABLES, browserErrorKey, noDeviceChosen, knownRadioPort } from "../flasher/link.js";
 import { CodeplugImage, IDDB_HEADER, EDITOR_REGIONS } from "../codeplug/image.js";
-import { decode, encode, empty, remove, moveTo, movePlan, written, validate, newChannel, newContact, numberAll, assignNumbers, followListen } from "../codeplug/model.js";
+import { decode, encode, empty, remove, moveTo, movePlan, written, validate, newChannel, newContact, numberAll, assignNumbers, followListen, listenBand } from "../codeplug/model.js";
 import { LIMITS, aprsForOlder, decodeGeneral } from "../codeplug/records.js";
 import { CpsSerial, TransportError, estimate, keepFor, identityDiffers, identityBytes, withIdentity, iddbRanges, idDbEnd } from "../codeplug/transport.js";
 import { FastError } from "../codeplug/fastlink.js";
@@ -414,6 +414,8 @@ function openRecord(tab, r) {
 		// a channel of a kind keeps its stand-in record (channelmodes.js syncModes), whatever the form's hidden fields hold
 		formDialog(t("editor.channel_title", { name: r.name }), channelForm(S.model, t, { features: features() }), r, t, (work) => change(t("editor.undo.edit"), () => {
 			Object.assign(r, work);
+			// MDC-1200 is for a normal FM channel only (mdc1200.md 4): a hidden field left set by another mode is dropped
+			if (!(r.mode === "fm" && !r.kind && !listenBand(r.rxHz))) r.mdc = 0;
 			syncModes(S.model);
 		}));
 	} else if (tab === "zones") {
@@ -429,8 +431,9 @@ function openRecord(tab, r) {
 
 function radioTab() {
 	const g = S.model.general;
-	const field = (key, label, max, help, parse) => {
-		const input = h("input", { type: "text", value: g[key] ?? "", maxlength: max, id: "g-" + key, spellcheck: "false" });
+	// shown: the value as the radio shows it (the MDC ID in hexadecimal); null shows the one stored
+	const field = (key, label, max, help, parse, shown = null) => {
+		const input = h("input", { type: "text", value: shown ?? g[key] ?? "", maxlength: max, id: "g-" + key, spellcheck: "false" });
 		const err = h("span", { class: "small ed-err" });
 		input.addEventListener("change", () => {
 			const res = parse(input.value);
@@ -448,10 +451,13 @@ function radioTab() {
 		const n = Number(v.trim() || 0);
 		return Number.isInteger(n) && n >= lo && n <= hi ? { value: n } : { error: t("editor.err.range", { min: lo, max: hi }) };
 	};
-	// a number kept as a key of the settings area (kv.js KEYS): the row gives its range, empty is an absent key
-	const areaKey = (name) => (v) => parseAreaKey(KEYS.find((row) => row.name === name), v, t);
+	// a number kept as a key of the settings area (kv.js KEYS): the row gives its range, empty is an absent key. base 16:
+	// a key the radio shows in hexadecimal (the MDC unit ID)
+	const areaKey = (name, base = 10) => (v) => parseAreaKey(KEYS.find((row) => row.name === name), v, t, base);
+	// a 16 bit value as the radio shows it: four upper case hex digits
+	const hex4 = (v) => (v == null ? "" : v.toString(16).toUpperCase().padStart(4, "0"));
 	// a bool kept as a key of the settings area: Not set (an absent key, the radio keeps its own), On or Off
-	const onOff = (key, label) => {
+	const onOff = (key, label, help = t("editor.general.tone_help")) => {
 		const sel = h("select", { id: "g-" + key },
 			h("option", { value: "" }, t("editor.general.not_set")),
 			h("option", { value: "1" }, t("editor.general.on")),
@@ -460,7 +466,7 @@ function radioTab() {
 		sel.addEventListener("change", () => change(t("editor.undo.edit"),
 			() => (S.model.general = { ...S.model.general, [key]: sel.value === "" ? null : sel.value === "1" })));
 		return h("div", { class: "form-row" }, h("label", { for: "g-" + key }, label), sel,
-			h("span", { class: "small muted" }, t("editor.general.tone_help")));
+			h("span", { class: "small muted" }, help));
 	};
 	// a signaling tone record of the settings area (kv.js RECORD_KEYS, codeplug-settings.md 3.3): Not set, or Set with the
 	// outputs and the ten steps. A value out of range is the Problems tab's to say
@@ -523,6 +529,7 @@ function radioTab() {
 	const parts = [
 		h("div", { class: "form-grid ed-radio-form" },
 			field("dmrId", t("editor.general.dmr_id"), 8, t("editor.general.dmr_id_help"), num(0, 0xFFFFFF)),
+			field("mdcId", t("editor.general.mdc_id"), 4, t("editor.general.mdc_id_help"), areaKey("mdcId", 16), hex4(g.mdcId)),
 			field("radioName", t("editor.general.radio_name"), LIMITS.radioName, t("editor.general.radio_name_help"), text(LIMITS.radioName)),
 			field("bootLine1", t("editor.general.boot1"), LIMITS.bootText, null, text(LIMITS.bootText)),
 			field("bootLine2", t("editor.general.boot2"), LIMITS.bootText, null, text(LIMITS.bootText)),
@@ -534,6 +541,7 @@ function radioTab() {
 			onOff("totWarnTone", t("editor.general.tot_warn_tone")),
 			onOff("batteryTone", t("editor.general.battery_tone")),
 			onOff("txDenyTone", t("editor.general.tx_deny_tone")),
+			onOff("mdcSidetone", t("editor.general.mdc_sidetone"), t("editor.general.mdc_sidetone_help")),
 			...modeSettingsPart(api(), features())),
 		h("h3", {}, t("editor.sig.title")),
 		h("p", { class: "small muted" }, t("editor.sig.help")),
