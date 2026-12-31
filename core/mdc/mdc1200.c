@@ -210,8 +210,13 @@ uint16_t mdc_pcm(const mdc_msg_t *msg, uint32_t rate_hz, int16_t amp, int16_t *o
 
 #define MDC_SYNC_WORD	0x07092A446Full	// the sync word as one number: its first bit is the highest
 #define MDC_RX_HIST	64u			// the delay line, a power of two: one bit period is 40 samples at 48 kHz
-#define MDC_RX_PHASES	4u
 #define MDC_RX_MASK40	0xFFFFFFFFFFull
+// The detector accumulates over the middle of a bit only. A receiver's audio is band-limited (the 300-3000 Hz channel
+// filter, de-emphasis), which puts ringing either side of a transition; a whole-bit integral folds that into the
+// decision and can flip a bit that the tones alone make clear. The middle 25-80% stays inside the bit even for the
+// worst of the eight clocks (an eighth off), it is the clock's own bit that it integrates (mdc1200.md 3.3)
+#define MDC_RX_WIN_LO_PCT	25u
+#define MDC_RX_WIN_HI_PCT	80u
 
 void mdc_rx_init(mdc_rx_t *r, uint32_t fs_hz)
 {
@@ -226,6 +231,8 @@ void mdc_rx_init(mdc_rx_t *r, uint32_t fs_hz)
 	r->delay = (int32_t)(((uint64_t)fs_hz << 16) / MDC_BAUD);	// 16.16 samples in a bit
 	r->bit_inc = MDC_BAUD << 16;
 	r->thresh = fs_hz << 16;
+	r->win_lo = (uint32_t)(((uint64_t)r->thresh * MDC_RX_WIN_LO_PCT) / 100u);
+	r->win_hi = (uint32_t)(((uint64_t)r->thresh * MDC_RX_WIN_HI_PCT) / 100u);
 	for (uint32_t p = 0; p < MDC_RX_PHASES; p++) {
 		r->acc[p] = (uint32_t)(((uint64_t)r->thresh * p) / MDC_RX_PHASES);
 	}
@@ -309,14 +316,19 @@ static bool mdc_bit(mdc_rx_t *r, uint32_t p, bool mark, mdc_frame_t *out, uint32
 			for (int i = 0; i < 5; i++) {
 				w = (w << 8) | r->sr[p][i];
 			}
-			if ((w & MDC_RX_MASK40) == MDC_SYNC_WORD) {
+			w &= MDC_RX_MASK40;
+			// The audio copy starts wherever the squelch opened, so the differential decoder's first bit is arbitrary
+			// and a burst can arrive inverted. The sync word and its complement both lock, and an inverted sync takes
+			// the code bits the other way too
+			if (w == MDC_SYNC_WORD || w == (MDC_SYNC_WORD ^ MDC_RX_MASK40)) {
 				r->state[p] = 1;	// locked: the codeword follows
 				r->got[p] = 0;
+				r->pol[p] = (uint8_t)(w != MDC_SYNC_WORD);
 			}
 		}
 		return false;
 	}
-	r->bits[p][r->got[p]++] = d;
+	r->bits[p][r->got[p]++] = (uint8_t)(d ^ r->pol[p]);
 	if (r->got[p] < MDC_CODE_BITS) {
 		return false;
 	}
@@ -354,17 +366,30 @@ bool mdc_rx_feed(mdc_rx_t *r, const int16_t *pcm, int n, uint32_t now_ms, mdc_fr
 	bool got = false;
 	for (int i = 0; i < n; i++) {
 		int32_t x = pcm[i];
-		// The audio's mean is taken out: a DC offset would read as a continuous mark
-		r->dc += (x - r->dc) >> 6;
+		// The audio's mean is taken out: a DC offset would read as a continuous mark. The update rounds: a plain shift
+		// floors, so the mean would sit half a count low every time and at a quiet signal that bias is a real share of
+		// the amplitude (the detector then sees a DC of its own making)
+		r->dc += (x - r->dc + 32) >> 6;
 		x -= r->dc;
+		// The delay line is int16: hold the value in range instead of letting it wrap, or a sample at the rail turns
+		// into one of the opposite sign and that product is a bit flip
+		if (x > 32767) {
+			x = 32767;
+		} else if (x < -32768) {
+			x = -32768;
+		}
 		r->hist[r->hn & (MDC_RX_HIST - 1u)] = (int16_t)x;
 		int32_t a = r->hist[(r->hn + MDC_RX_HIST - (uint32_t)di) & (MDC_RX_HIST - 1u)];
 		int32_t b = r->hist[(r->hn + MDC_RX_HIST - (uint32_t)di - 1u) & (MDC_RX_HIST - 1u)];
 		int32_t xd = a - (int32_t)(((int64_t)(a - b) * frac) >> 16);
-		int32_t prod = (x * xd) >> 15;
+		// Rounded, not floored: a floor is a bias toward space on every sample, and the decision is only a sign
+		int32_t prod = (x * xd + 16384) >> 15;
 		r->hn++;
 		for (uint32_t p = 0; p < MDC_RX_PHASES; p++) {
-			r->soft[p] += prod;
+			uint32_t pos = r->acc[p];	// this sample's place in the bit
+			if (pos >= r->win_lo && pos < r->win_hi) {
+				r->soft[p] += prod;
+			}
 			r->acc[p] += r->bit_inc;
 			if (r->acc[p] >= r->thresh) {
 				r->acc[p] -= r->thresh;

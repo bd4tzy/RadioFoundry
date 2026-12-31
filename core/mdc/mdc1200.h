@@ -96,9 +96,10 @@ bool mdc_gen_busy(const mdc_gen_t *g);
 // What a radio hears of another's burst: the FM receiver's audio, 8 kHz, the same copy the APRS decoder gets
 // (hal/hal_afsk.h). The demodulator is the differential detector FFSK is built for: the audio times itself
 // one bit period back is positive while the tone is a mark (1200 Hz, one cycle a bit) and negative while it is a space
-// (1800 Hz, one and a half), which is exactly the burst's precoded bit. Four bit clocks run at once and each hunts for
+// (1800 Hz, one and a half), which is exactly the burst's precoded bit. Eight bit clocks run at once and each hunts for
 // the sync word, so a burst that starts anywhere in a block is found; once one has it, it collects the 112 code bits,
 // undoes the interleaver, error-corrects with the rate 1/2 code and checks the CRC
+#define MDC_RX_PHASES	8u	// bit clocks at eighth-bit offsets: the worst is an eighth from the true boundary
 typedef struct {
 	uint8_t op, arg;
 	uint16_t id;
@@ -112,15 +113,17 @@ typedef struct {
 	int32_t dc;			// the audio's mean, taken out before the detector
 	uint32_t bit_inc;		// one sample, in 16.16 of a bit
 	uint32_t thresh;		// fs, in the same units: a bit boundary
-	uint32_t acc[4];
-	int32_t soft[4];
+	uint32_t win_lo, win_hi;	// the middle of a bit, the same units: where the detector accumulates
+	uint32_t acc[MDC_RX_PHASES];
+	int32_t soft[MDC_RX_PHASES];
 	int16_t hist[64];		// the delay line, a power of two
-	uint8_t state[4];		// 0 hunting for the sync word, 1 collecting the code
-	uint8_t dprev[4];		// the differential decoder's last bit
-	uint8_t nbits[4];		// bits through the shift register
-	uint8_t got[4];			// code bits collected
-	uint8_t sr[4][5];		// the last 40 bits, oldest byte first
-	uint8_t bits[4][MDC_CODE_BITS];
+	uint8_t state[MDC_RX_PHASES];	// 0 hunting for the sync word, 1 collecting the code
+	uint8_t pol[MDC_RX_PHASES];	// 1 when the sync matched as its complement: the code bits are taken the other way
+	uint8_t dprev[MDC_RX_PHASES];	// the differential decoder's last bit
+	uint8_t nbits[MDC_RX_PHASES];	// bits through the shift register
+	uint8_t got[MDC_RX_PHASES];	// code bits collected
+	uint8_t sr[MDC_RX_PHASES][5];	// the last 40 bits, oldest byte first
+	uint8_t bits[MDC_RX_PHASES][MDC_CODE_BITS];
 } mdc_rx_t;
 
 // Set for a rate (the FM receive audio's 8 kHz). 4000 to 48000 Hz

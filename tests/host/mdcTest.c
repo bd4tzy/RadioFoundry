@@ -261,6 +261,54 @@ static void test_receive(void)
 	CHECK(f.id == 0x3C3C);
 }
 
+// The receiver on audio shaped like the radio's channel: a 300 Hz high-pass and a 3 kHz low-pass (one pole each, in
+// fixed point) and every lead-in from none to two bit periods. The filter rings at the transitions, and the audio copy
+// opens wherever the squelch did, so the differential decoder's first bit, and with it the burst's polarity, is
+// arbitrary: every one of these arrivals has to read (mdc1200.md 3.3)
+static void test_receive_channel(void)
+{
+	for (int lead = 0; lead < 32; lead++) {
+		for (int shape = 0; shape < 4; shape++) {
+			mdc_msg_t m = { MDC_OP_PTT_ID, MDC_ANI_ARG, 0x2A5C };
+			mdc_gen_t g;
+			mdc_gen_begin(&g, &m, 8000, 12000, lead);
+			mdc_rx_t rx;
+			mdc_rx_init(&rx, 8000);
+			mdc_frame_t f;
+			memset(&f, 0, sizeof f);
+			bool got = false;
+			int32_t h = 0, xp = 0, l = 0;	// the filter state, across blocks
+			int16_t buf[160];
+			uint16_t k;
+			while ((k = mdc_gen_samples(&g, buf, sizeof buf / sizeof buf[0])) != 0) {
+				for (uint16_t i = 0; i < k; i++) {
+					int32_t x = buf[i];
+					if (shape & 1) {
+						h = (207 * (h + x - xp)) / 256;	// 300 Hz high-pass, a = 0.81 at 8 kHz
+						xp = x;
+						x = h;
+					}
+					if (shape & 2) {
+						l += ((x - l) * 77) / 256;	// 3 kHz low-pass, a = 0.30
+						x = l;
+					}
+					if (x > 32767) {
+						x = 32767;
+					} else if (x < -32768) {
+						x = -32768;
+					}
+					buf[i] = (int16_t)x;
+				}
+				if (!got) {
+					got = mdc_rx_feed(&rx, buf, k, 0, &f);
+				}
+			}
+			CHECK(got);
+			CHECK(f.id == 0x2A5C);
+		}
+	}
+}
+
 int main(void)
 {
 	test_codewords();
@@ -269,6 +317,7 @@ int main(void)
 	test_pcm();
 	test_gen();
 	test_receive();
+	test_receive_channel();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }
